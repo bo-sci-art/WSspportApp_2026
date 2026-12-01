@@ -1,0 +1,158 @@
+/* workshop/start/start.css：スタート画面
+   色は「水（藍・青緑）」と「ハザードマップの警告色（オレンジ）」。地は白に近い水色。
+   動きは開いたときの1回だけ（墨が広がる・線が引かれる）。prefers-reduced-motion のときは動かさない */
+:root {
+  --ai: #17375e;
+  --ai-2: #24507e;
+  --aqua: #1d7480;
+  --aqua-l: #8cc5cc;
+  --warn: #e8731c;
+  --warn-d: #c95a0b;
+  --paper: #f3f7f8;
+  --ink: #1b2733;
+  --muted: #4f6070;
+  --mincho: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --gothic: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--gothic);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+
+/* ---------- 背景 ---------- */
+.bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+#marble {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  animation: ink 1.8s cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes ink {
+  from { clip-path: circle(0% at 82% 62%); }
+  to   { clip-path: circle(140% at 82% 62%); }
+}
+.shore { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shore path { fill: var(--paper); }
+.shore path.shore__line { fill: none; stroke: var(--warn); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.shore--port { display: none; }
+
+.maplines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.maplines .river   { fill: none; stroke: var(--aqua); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: .32; }
+.maplines .stream  { fill: none; stroke: var(--aqua); stroke-width: 3.5; stroke-linecap: round; opacity: .32; }
+.maplines .rail    { fill: none; stroke: var(--ai); stroke-width: 2.4; stroke-dasharray: 14 7; opacity: .42; }
+.maplines .contour { fill: none; stroke: var(--ai); stroke-width: 1.1; opacity: .22; }
+.maplines .station { fill: var(--paper); stroke: var(--ai); stroke-width: 2.4; opacity: .85; }
+.maplines text { font-family: var(--mincho); font-weight: 700; fill: var(--ai); opacity: .8; font-size: 19px; letter-spacing: .12em; paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
+.maplines text.river-label { fill: var(--aqua); font-size: 16px; opacity: .65; }
+.maplines .draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 2.4s .4s ease-out forwards; }
+.maplines .rail.draw { stroke-dasharray: none; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* ---------- レイアウト（iPad 横向きが基本） ---------- */
+.layout {
+  position: relative; z-index: 1;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 54% 46%;
+  align-items: center;
+  padding: max(28px, env(safe-area-inset-top)) 40px 40px 56px;
+}
+.titleblock { color: var(--ai); max-width: 600px; animation: rise .9s .15s ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.kicker {
+  margin: 0 0 14px; font-size: 1rem; font-weight: 700; letter-spacing: .14em; color: var(--aqua);
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+}
+.kicker__place { font-family: var(--mincho); color: var(--ai); letter-spacing: .3em; padding-left: 14px; border-left: 2px solid var(--warn); }
+
+.title { margin: 0; font-family: var(--mincho); font-weight: 900; line-height: 1; display: flex; align-items: flex-end; gap: 18px; }
+.title__big { font-size: clamp(6rem, 13.5vw, 10.5rem); letter-spacing: -.02em; color: var(--ai); }
+.title__rest { font-size: clamp(2.2rem, 4.3vw, 3.5rem); line-height: 1.22; padding-bottom: .25em; color: var(--ai-2); letter-spacing: .04em; }
+
+/* ハザードマップの凡例のような、警告色の段階 */
+.legend { display: flex; gap: 0; margin: 22px 0 20px; width: min(340px, 80%); height: 10px; }
+.legend i { flex: 1; }
+.legend i:nth-child(1) { background: #fde7d2; }
+.legend i:nth-child(2) { background: #f9c597; }
+.legend i:nth-child(3) { background: #f29a52; }
+.legend i:nth-child(4) { background: var(--warn); }
+.legend i:nth-child(5) { background: #a8470a; }
+
+.lead { margin: 0 0 22px; font-size: 1.18rem; line-height: 1.95; color: var(--ink); font-weight: 500; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .98rem; font-weight: 700; color: var(--muted); }
+.steps li { display: flex; align-items: center; gap: 6px; }
+.steps b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--aqua); color: var(--aqua); font-size: .82rem; }
+
+/* ---------- ボタン ---------- */
+.actions { justify-self: center; width: min(380px, 100%); animation: rise .9s .5s ease-out both; }
+.view { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+.btn {
+  appearance: none; -webkit-appearance: none; font-family: var(--gothic); cursor: pointer;
+  min-height: 64px; padding: 10px 28px; border-radius: 999px; font-size: 1.25rem; font-weight: 700; letter-spacing: .08em;
+  border: 2px solid transparent; touch-action: manipulation;
+}
+.btn--primary {
+  min-height: 84px; font-size: 1.7rem; letter-spacing: .2em;
+  background: var(--warn-d); color: #fff;
+  box-shadow: 0 10px 28px rgba(201,90,11,.35), inset 0 -4px 0 rgba(0,0,0,.12);
+}
+.btn--primary:active { transform: translateY(2px); box-shadow: 0 5px 14px rgba(201,90,11,.35); }
+.btn--primary:disabled { background: #9aa7b1; box-shadow: none; cursor: not-allowed; letter-spacing: .2em; }
+.btn--secondary { background: #fff; color: var(--ai); border-color: var(--ai); box-shadow: 0 6px 18px rgba(23,55,94,.18); }
+.btn--secondary:active { background: #e9f0f3; }
+.btn--ghost { background: rgba(255,255,255,.9); color: var(--ai); border-color: rgba(23,55,94,.35); min-height: 56px; font-size: 1.1rem; }
+
+.note {
+  margin: 0; padding: 14px 20px; border-radius: 18px; background: rgba(243,247,248,.94); color: var(--ai);
+  font-size: 1.1rem; line-height: 1.75; font-weight: 700; text-align: center; box-shadow: 0 6px 18px rgba(23,55,94,.12);
+}
+.note small { font-size: .85em; font-weight: 500; color: var(--muted); }
+.note--warn { border-left: 6px solid var(--warn); text-align: left; }
+.note--small { padding: 6px 16px; font-size: 1rem; font-weight: 500; margin-top: -6px; align-self: center; }
+
+/* 今の WS 名（右下に小さく） */
+.wsname {
+  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 2; margin: 0;
+  padding: 5px 14px; border-radius: 999px; background: rgba(255,255,255,.88); color: var(--ai);
+  font-size: .85rem; font-weight: 700; letter-spacing: .04em; box-shadow: 0 2px 8px rgba(23,55,94,.15);
+}
+
+/* 「さいしょから」の確認 */
+.confirm { position: fixed; inset: 0; z-index: 10; background: rgba(23,55,94,.45); display: grid; place-items: center; padding: 16px; }
+.confirm__card { width: min(520px, 100%); background: #fff; border-radius: 22px; padding: 28px 26px 22px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.confirm__card p { margin: 0 0 22px; font-size: 1.15rem; line-height: 1.85; color: var(--ink); white-space: pre-line; }
+.confirm__btns { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
+.confirm__btns .btn { min-height: 56px; font-size: 1.05rem; letter-spacing: .04em; padding: 8px 22px; }
+.confirm__btns .btn--primary { min-height: 56px; font-size: 1.05rem; letter-spacing: .04em; }
+
+/* ---------- 縦向き（820×1180 など） ---------- */
+@media (orientation: portrait), (max-width: 760px) {
+  .shore--land { display: none; }
+  .shore--port { display: block; }
+  .layout {
+    grid-template-columns: 1fr; grid-template-rows: auto 1fr;
+    align-items: start; padding: max(48px, env(safe-area-inset-top)) 40px 56px;
+    overflow-y: auto;
+  }
+  .titleblock { max-width: none; }
+  .title__big { font-size: clamp(5rem, 19vw, 9.5rem); }
+  .title__rest { font-size: clamp(2rem, 6.4vw, 3.3rem); }
+  .actions { align-self: end; margin-bottom: 24px; }
+  @keyframes ink { from { clip-path: circle(0% at 50% 85%); } to { clip-path: circle(140% at 50% 85%); } }
+}
+@media (max-width: 560px) {
+  .layout { padding: 28px 16px 56px; }
+  .lead br { display: none; }
+  .title { gap: 10px; }
+}
+
+/* 動きを減らす設定のとき：最初から描き終わった状態にする */
+@media (prefers-reduced-motion: reduce) {
+  #marble, .titleblock, .actions { animation: none !important; }
+  .maplines .draw { animation: none !important; stroke-dashoffset: 0 !important; stroke-dasharray: none !important; }
+}

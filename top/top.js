@@ -214,7 +214,7 @@ document
 // =============================
 // ナビゲーション（アカウント確認なしで直接遷移）
 // =============================
-const CREATE_URL = "workshop/intro/index.html";
+const CREATE_URL = "workshop/start/index.html";
 
 // 「作品を制作してみる」(.start-create) と ヘッダー「作品制作」(#createBtn) → 制作フローへ直行
 document.querySelectorAll(".start-create").forEach((btn) => {

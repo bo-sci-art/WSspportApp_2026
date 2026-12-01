@@ -3,87 +3,25 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>対象区域の選定（地図）</title>
-
-<!-- ★★★ 改修版：flowプロパティ追加 ★★★ -->
+<title>ハザードマップを見る</title>
 <script>
   window.WS_STEP = {
-    // ★ 新規追加：体験ページなので true
-    showHeader: true,
-    
-    // ★ 新規追加：ステップインジケーター設定
-    flow: {
-      current: 1,  // 1番目のステップ（ハザードマップ選定）
-      total: 3,    // 全4ステップ（実際は6だが、体験は4ステップ）
-      labels: ['ハザードマップ', 'マーブリング', 'コラージュ', 'メッセージ']
-    },
-    
-    // 既存の設定
-    index: 2,
-    total: 6,
-    title: 'ハザードマップから対象地点/区域を選定',
-    
-    // ★ mission は体験ページでは不要（削除しても可）
-    // ただし他ページとの互換性のため残しておく
-    mission: {
-      purpose: '自分たちの作品の題材となる地点/区域を決めよう。',
-      steps: [
-        '「ハザードマップ」から災害種別を選択し、<strong>港北区内</strong>で対象地点/区域を地図上で確認する。',
-        '決めた場所を右上の<strong>「ワークシート」</strong>に記録する。'
-      ],
-      goal: '場所を選び、<strong>「ワークシート」設問1、2、3</strong>に記録できたら完了です。'
-    },
-    
-    prev: '../Mission/mission_intro.html',
-    next: '../Log/log_hazard_map.html',  
-    
-    surveyUrl: 'https://survey123.arcgis.com/share/cff62fc5070c4f468b2c9269d5b2535f',
-    surveyHint: '今回の入力：設問3（使ったハザード）・設問4（地点/区域）',
-    gateKey: 'gate:step2',
-    surveyOpenMode: 'tab',
-    
-    // ★ タイマーは不要なので無効化
-    timer: { enabled: false }
+    title: '① ハザードマップを見る',
+    flow: { current: 1 },
+    prev: '../../start/index.html',
+    prevLabel: '◀ スタート',
+    next: '../Log/log_hazard_map.html'
   };
 </script>
-
-<link rel="stylesheet" href="../../common/styles.css" />
-<style>
-  /* 画面全体は固定。ヘッダー高さに依存せず、地図が残り高さを自動で埋める（固定値で引かない） */
-  html, body { height: 100%; overflow: hidden; }
-  body { display: flex; flex-direction: column; }
-  .ws-header { flex: 0 0 auto; }
-  main.stage {
-    flex: 1 1 auto;
-    min-height: 0;      /* flex子が縮めるように（内側スクロールを効かせる肝） */
-    padding: 0;
-    overflow: hidden;
-  }
-  .frame-wrap {
-    width: 100%;
-    height: 100%;       /* main の高さいっぱい＝ヘッダー以外の全部 */
-    overflow: hidden;
-    background: #fff;
-  }
-  .frame-wrap iframe {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    display: block;
-  }
-</style>
+<link rel="stylesheet" href="../../common/styles.css?v=r1212-1" />
 </head>
-<body>
+<body class="ws-frame-page">
 <main class="stage">
   <div class="frame-wrap">
-    <!-- 既存の地図アプリ or 下のサンプルを読み込み -->
-    <iframe
-      src="./detail/index.html"
-      allow="fullscreen"
-      referrerpolicy="no-referrer-when-downgrade">
-    </iframe>
+    <iframe src="./detail/index.html" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
   </div>
 </main>
-<script src="../../common/nav.js"></script>
+<script src="../../common/progress.js?v=r1212-1"></script>
+<script src="../../common/nav.js?v=r1212-1"></script>
 </body>
 </html>

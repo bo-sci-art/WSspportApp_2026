@@ -10,7 +10,7 @@
     "qr": "node tools/make_ws_qr.mjs"
   },
   "devDependencies": {
-    "playwright": "^1.48.0",
+    "playwright": "1.65.0",
     "qrcode": "^1.5.4"
   }
 }

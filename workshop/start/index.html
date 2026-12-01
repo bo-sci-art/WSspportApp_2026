@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>防災アートをつくろう</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Zen+Old+Mincho:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./start.css?v=r1212-1" />
+</head>
+<body>
+  <!-- 背景：マーブリングの模様（canvas に1回だけ描く）＋ 水位線のような境目 ＋ 綱島・日吉の線（川・東横線・等高線ふう。飾りの線で正確な地図ではない） -->
+  <div class="bg" aria-hidden="true">
+    <canvas id="marble"></canvas>
+    <svg class="shore shore--land" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path d="M0,0 H57 C53,12 61,22 56,35 C51,48 60,58 54,70 C49,81 57,91 52,100 H0 Z" />
+      <path class="shore__line" d="M57,0 C53,12 61,22 56,35 C51,48 60,58 54,70 C49,81 57,91 52,100" />
+    </svg>
+    <svg class="shore shore--port" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path d="M0,0 H100 V47 C88,52 78,44 66,49 C54,54 44,46 32,51 C20,56 10,49 0,53 Z" />
+      <path class="shore__line" d="M100,47 C88,52 78,44 66,49 C54,54 44,46 32,51 C20,56 10,49 0,53" />
+    </svg>
+    <svg id="mapLines" class="maplines" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"></svg>
+  </div>
+
+  <main class="layout">
+    <section class="titleblock">
+      <p class="kicker">防災 × アート ワークショップ<span class="kicker__place">綱島・日吉</span></p>
+      <h1 class="title"><span class="title__big">防災</span><span class="title__rest">アートを<br>つくろう</span></h1>
+      <div class="legend" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="lead">ハザードマップでまちを読み、<br>マーブリングとコラージュで、<br>防災のメッセージを作品にします。</p>
+      <ol class="steps">
+        <li><b>1</b>ハザードマップ</li>
+        <li><b>2</b>マーブリング</li>
+        <li><b>3</b>コラージュ</li>
+        <li><b>4</b>メッセージ</li>
+      </ol>
+    </section>
+
+    <section class="actions" aria-live="polite">
+      <!-- 作品の受け付けが終わったあと（config.js の REGISTRATION_OPEN が false） -->
+      <div class="view" id="viewClosed" hidden>
+        <p class="note">作品の登録の受け付けは終わりました。<br>作品は防災行動マップで見られます。</p>
+        <button class="btn btn--primary" id="closedMapBtn" type="button">防災行動マップを見る</button>
+      </div>
+
+      <!-- URL に WS 名がない・形がちがうとき -->
+      <div class="view" id="viewNoWs" hidden>
+        <p class="note note--warn" id="noWsMsg">運営スタッフに声をかけてください<br><small>（URL に WS 名がついていません）</small></p>
+        <button class="btn btn--primary" type="button" disabled>はじめる</button>
+        <button class="btn btn--ghost" data-go-map type="button">防災行動マップを見る</button>
+      </div>
+
+      <!-- 途中のデータがないとき -->
+      <div class="view" id="viewNew" hidden>
+        <button class="btn btn--primary" id="startBtn" type="button">はじめる</button>
+        <button class="btn btn--ghost" data-go-map type="button">防災行動マップを見る</button>
+      </div>
+
+      <!-- 途中のデータがあるとき（休憩のあと・iPad を閉じたあとなど） -->
+      <div class="view" id="viewResume" hidden>
+        <button class="btn btn--primary" id="resumeBtn" type="button">つづきから</button>
+        <p class="note note--small" id="resumeWhere"></p>
+        <button class="btn btn--secondary" id="restartBtn" type="button">さいしょから</button>
+      </div>
+
+      <!-- 登録まで終わっているとき（次の人が使う） -->
+      <div class="view" id="viewDone" hidden>
+        <p class="note">この iPad の作品は登録が終わっています。</p>
+        <button class="btn btn--primary" id="nextPersonBtn" type="button">さいしょから</button>
+        <button class="btn btn--secondary" data-go-map type="button">防災行動マップを見る</button>
+      </div>
+    </section>
+  </main>
+
+  <p class="wsname" id="wsName" hidden></p>
+
+  <!-- 「さいしょから」の確認 -->
+  <div class="confirm" id="confirmBox" role="dialog" aria-modal="true" aria-labelledby="confirmText" hidden>
+    <div class="confirm__card">
+      <p id="confirmText"></p>
+      <div class="confirm__btns">
+        <button class="btn btn--secondary" id="confirmNo" type="button">やめる</button>
+        <button class="btn btn--primary" id="confirmYes" type="button">さいしょから始める</button>
+      </div>
+    </div>
+  </div>
+
+<script src="../common/config.js?v=r1212-1"></script>
+<script src="./start.js?v=r1212-1"></script>
+</body>
+</html>
