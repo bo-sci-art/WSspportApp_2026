@@ -1,0 +1,15 @@
+{
+  "name": "bosai-art-submit",
+  "private": true,
+  "version": "1.0.0",
+  "description": "防災アート WS の作品登録 Worker（Cloudflare D1 + R2）",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "db:init:local": "wrangler d1 execute bosai-artworks --local --file=schema.sql",
+    "db:init:remote": "wrangler d1 execute bosai-artworks --remote --file=schema.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

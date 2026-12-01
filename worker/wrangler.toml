@@ -1,0 +1,19 @@
+name = "bosai-art-submit"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+# CORS を許可するオリジン（カンマ区切り）。localhost / 127.0.0.1 は常に許可
+ALLOWED_ORIGINS = "https://bo-sci-art.github.io"
+# 作品の登録（POST /submit）を受け付けるか。"false" で止める（一覧・画像・管理は止めない）
+REGISTRATION_OPEN = "true"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bosai-artworks"
+# ↓ 「wrangler d1 create bosai-artworks」で表示された database_id に書きかえる
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "bosai-artworks"

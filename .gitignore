@@ -1,0 +1,9 @@
+node_modules/
+worker/.wrangler/
+worker/.dev.vars
+worker/.admin_key
+worker/migrate/
+tools/out/
+backups/
+.DS_Store
+tools_wrangler.log
