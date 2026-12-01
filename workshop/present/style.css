@@ -861,3 +861,23 @@ html, body {
 .art-pin{background:none;border:none;}
 .art-pin svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
 .art-pin.sel svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));}
+
+/* ===== 2026/12 改修：検索・WS・管理画面への ⚙（箕輪小版 4f1ecdc・761c8fd から） ===== */
+#sidebar-search { padding: 10px 12px 0; }
+.art-search-row { position: relative; }
+.art-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 1rem; }
+.art-search { width: 100%; box-sizing: border-box; min-height: 44px; padding: 6px 10px 6px 34px; border: 2px solid #d1d5db; border-radius: 12px; font-size: 1rem; font-family: inherit; }
+.art-search:focus { outline: none; border-color: #1d7480; }
+.filter-main-header--static { cursor: default; }
+.ws-filter { width: 100%; min-height: 40px; border: 1px solid #ccc; border-radius: 10px; padding: 4px 8px; font-size: .95rem; font-family: inherit; background: #fff; }
+.ws-badge { margin-left: 10px; padding: 3px 12px; border-radius: 999px; background: #e6f2f3; color: #155b65; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+.all-ws-link { margin-left: 8px; font-size: .8rem; color: #555; white-space: nowrap; }
+.art-author { font-size: .82em; color: #555; margin-top: 2px; }
+.art-ws { font-size: .72em; color: #155b65; margin-top: 2px; }
+#header-admin-btn {
+  width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; margin-left: -6px;
+  color: #b0b0b0; font-size: 15px; line-height: 1; text-decoration: none; border-radius: 50%; opacity: .7;
+}
+#header-admin-btn:hover { opacity: 1; color: #777; background: #f2f2f2; }
+.fopt-desc { font-size: .8em; color: #555; line-height: 1.7; margin: 0 0 6px; }
+[hidden] { display: none !important; }

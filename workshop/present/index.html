@@ -7,7 +7,7 @@
 
   <!-- ▼ Leaflet（同梱・外部依存なし） -->
   <link rel="stylesheet" href="./leaflet.css">
-  <link rel="stylesheet" href="./style.css?v=20261013">
+  <link rel="stylesheet" href="./style.css?v=r1212-1">
 </head>
 <body>
 
@@ -17,6 +17,8 @@
       <div class="header-titles">
         <h1 class="header-main-title">防災行動マップ</h1>
       </div>
+      <span class="ws-badge" id="ws-badge" hidden></span>
+      <a class="all-ws-link" id="all-ws-link" href="index.html" hidden>すべての WS を見る</a>
     </div>
 
     <div class="header-right">
@@ -25,6 +27,7 @@
       <div class="status-item">✨ <span id="header-action-count">0</span></div>
 
       <button type="button" id="header-help-btn">？</button>
+      <a id="header-admin-btn" href="./admin.html" title="管理画面" aria-label="管理画面">⚙</a>
       <button type="button" id="back-to-top-btn" class="header-back-btn">
     ＜ トップに戻る
   </button>
@@ -35,14 +38,27 @@
 
     <div id="sidebar">
 
+      <div id="sidebar-search">
+        <div class="art-search-row">
+          <span class="art-search-icon">🔍</span>
+          <input type="search" id="art-search" class="art-search" inputmode="search" autocomplete="off"
+                 placeholder="作者名かタイトルで探す" aria-label="作者名かタイトルで探す">
+        </div>
+      </div>
+
       <div id="sidebar-filter">
 
-        <div class="filter-main-header">
-          <span>🔍 絞り込み</span>
-          <span class="toggle-icon">﹀</span>
+        <!-- 絞り込みは、トグルに入れず、いつも出しておく（ハザードマップを重ねながら作品を見られるように） -->
+        <div class="filter-main-header filter-main-header--static">
+          <span>絞り込み</span>
         </div>
 
         <div class="filter-content">
+          <div class="filter-group" id="ws-filter-group">
+            <div class="filter-label">WS</div>
+            <select id="ws-filter" class="ws-filter" aria-label="WS で絞り込む"><option value="all">すべての WS</option></select>
+          </div>
+
           <div class="filter-group">
             <div class="filter-label">災害の種類</div>
             <div class="filter-chips">
@@ -124,6 +140,7 @@
             <button type="button" class="haz-info" data-k="hightide">?</button>
           </div>
           <div class="fopt-head">内水氾濫</div>
+          <div class="fopt-desc">大雨で下水道や水路が水を流しきれなくなり、マンホールや側溝などからまちに水があふれる浸水です（内水氾濫）。川の水が堤防を越える「洪水（外水氾濫）」とは原因が異なり、川から離れた低い土地でも起こります。</div>
           <a class="ext-link" href="https://wwwm.city.yokohama.lg.jp/yokohama/Map?mid=65&amp;mpx=139.62630111702703&amp;mpy=35.536158445033394&amp;mps=10000&amp;mtp=dm&amp;gprj=3" target="_blank" rel="noopener">
             🔗 横浜市の「わいわい防災マップ」を見る
             <small>下水道や水路からあふれる内水氾濫の浸水想定を確認できます（外部サイト）</small>
@@ -163,7 +180,8 @@
 
   <!-- ▼ Leaflet 本体（同梱） -->
   <script src="./leaflet.js"></script>
-  <script src="./script.js?v=20261013"></script>
+  <script src="../common/config.js?v=r1212-1"></script>
+  <script src="./script.js?v=r1212-1"></script>
 
   <div id="tutorial-overlay" class="tutorial-overlay" style="display: none;">
     <div class="tutorial-card">

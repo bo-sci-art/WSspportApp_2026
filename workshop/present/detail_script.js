@@ -1,12 +1,18 @@
 /* =========================================================
-   作品詳細（detail） Leaflet + 国土地理院 / GeoJSON版
-   - ArcGIS/Survey123 を廃止。data/artworks.geojson を読む
-   - UI・鑑賞フロー(3ステップ quest)は既存のまま
+   作品詳細（detail） Leaflet + 国土地理院
+   - 作品は Cloudflare Worker の GET /artworks から読む（公開中だけ）。画像は Worker の /images/<key>
+   - 鑑賞クエスト3段階：① マーブリングで表現したこと ② コラージュで表現したこと ③ メッセージ（タイトル＋伝えたいメッセージ）
+   - 共感した／実践したい、近くの作品のおすすめは 10/18 版のまま
+   - URL に ?ws= があれば、おすすめと「マップに戻る」をその WS にする
    ========================================================= */
 document.addEventListener("DOMContentLoaded", function () {
 
-  const DATA_BASE = "https://raw.githubusercontent.com/bo-sci-art/WSspportApp_2026/main/data"; // 統合時は "../../data"
-  const HIDDEN_IDS = [];
+  const B = window.BOSAI;
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const URL_WS = (() => { const v = (new URLSearchParams(location.search).get("ws") || "").trim(); return B.wsOk(v) ? v : null; })();
+  const MAP_URL = "index.html" + (URL_WS ? "?ws=" + encodeURIComponent(URL_WS) : "");
+  // 防災資源（避難場所など）は、このリポジトリの data/ にある
+  const RES_BASE = "../../data";
   const PLACEHOLDER = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 
   // ---- チュートリアル（既存のまま・画像onerrorのみ調整） ----
@@ -14,7 +20,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const urlParams = new URLSearchParams(window.location.search);
   const artId = urlParams.get("id");
-  if (!artId) { alert("作品が見つかりませんでした。マップに戻ります。"); window.location.href = "index.html"; return; }
+  if (!artId) { alert("作品が見つかりませんでした。マップに戻ります。"); window.location.href = MAP_URL; return; }
+  // 「マップに戻る」など、マップへのボタンは WS をつけたまま戻る
+  document.querySelectorAll("[onclick=\"window.location.href='index.html'\"]").forEach(b => { b.onclick = () => { window.location.href = MAP_URL; }; });
 
   // ---- 地図タイル（国土地理院） ----
   const GSI_PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
@@ -63,7 +71,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const PHASE_LABEL_TO_KEY = { "事前":"prior", "災害時":"during", "復旧時":"recovery" };
   function phasesOf(p){
     const f23 = (p.field_23 || "").trim();
-    if (f23) return f23.split(/[,、]\s*/).map(x => PHASE_LABEL_TO_KEY[x.trim()]).filter(Boolean);
+    if (f23) return B.splitList(f23).map(x => PHASE_LABEL_TO_KEY[x]).filter(Boolean);
     const t = (p.Message||"") + (p.collage||"") + (p.Mabling||"");
     return Object.keys(phaseKeywords).filter(k => phaseKeywords[k].some(kw => t.includes(kw)));
   }
@@ -89,12 +97,12 @@ document.addEventListener("DOMContentLoaded", function () {
   const lsGet = k => JSON.parse(localStorage.getItem(k) || "[]");
 
   // ---- データ読み込み ----
-  fetch(DATA_BASE + "/artworks.geojson")
+  fetch(B.WORKER_URL + "/artworks" + (URL_WS ? "?ws=" + encodeURIComponent(URL_WS) : ""), { cache:"no-store" })
     .then(r => { if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
     .then(gj => {
-      ALL = gj.features.filter(f => f.properties && f.properties.id && !HIDDEN_IDS.includes(f.properties.id));
+      ALL = (gj.features || []).filter(f => f.properties && f.properties.id && f.geometry && f.geometry.coordinates);
       feature = ALL.find(f => String(f.properties.id) === String(artId));
-      if (!feature) { alert("作品が見つかりませんでした。マップに戻ります。"); window.location.href="index.html"; return; }
+      if (!feature) { alert("作品が見つかりませんでした（非公開になった作品かもしれません）。マップに戻ります。"); window.location.href=MAP_URL; return; }
       P = feature.properties;
       initArtwork();
       initSurMap();
@@ -102,16 +110,20 @@ document.addEventListener("DOMContentLoaded", function () {
     })
     .catch(err => { console.error("作品データ読込失敗", err); alert("作品データを読み込めませんでした。"); });
 
+  // ③ の手紙の本文：伝えたいメッセージ（Body）。移行した古い作品で Body がないときはタイトル（Message）
+  function letterBody(){ return P.Body || P.Message; }
   function setText(id, text){ const el=document.getElementById(id); if(el) el.textContent = text || "（コメントなし）"; }
 
   function initArtwork(){
     const info = document.getElementById("artwork-info");
-    if (info) info.innerHTML = '<div class="simple-author-label">作者: '+(P.field_25||"匿名")+'</div>';
+    if (info) info.innerHTML = (P.Message ? '<div class="artwork-title-label">'+esc(P.Message)+'</div>' : '') +
+      '<div class="simple-author-label">作者: '+esc(P.field_25||"匿名")+'</div>' +
+      (P.ws ? '<div class="artwork-ws-label">'+esc(B.wsName(P.ws))+'</div>' : '');
     const img = document.getElementById("art-image");
-    if (img){ img.src = (P.images&&P.images[0]) ? DATA_BASE+"/"+P.images[0] : PLACEHOLDER; img.onerror=function(){ this.style.visibility="hidden"; }; }
+    if (img){ img.src = B.imageUrl(P) || PLACEHOLDER; img.onerror=function(){ this.style.visibility="hidden"; }; }
     setText("mabling-text", P.Mabling);
     setText("collage-text", P.collage);
-    setText("author-message-text", P.Message);
+    setText("author-message-text", letterBody());
     updateHeaderStats();
     setupReactionButtons();
   }
@@ -174,9 +186,10 @@ document.addEventListener("DOMContentLoaded", function () {
     } else if (stepNum===3){
       resetResources();
       document.getElementById("step3-content").style.display="block";
-      const addr = extractAddressee(P.Message, P.collage, P.Mabling);
+      const addr = extractAddressee((P.Body||"") + (P.Message||""), P.collage, P.Mabling);
       const addrEl=document.getElementById("message-addressee"); if(addrEl) addrEl.textContent=addr;
-      setText("author-message-text", P.Message);
+      const tEl=document.getElementById("letter-title"); if(tEl){ tEl.textContent = P.Body ? (P.Message||"") : ""; tEl.style.display = (P.Body && P.Message) ? "" : "none"; }
+      setText("author-message-text", letterBody());
       const sig=document.getElementById("author-name-signature"); if(sig) sig.textContent=(P.field_25||"作者")+" より";
     }
   };
@@ -248,7 +261,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   function loadResources(){
     if (RES) return Promise.resolve(RES);
-    const get = name => fetch(DATA_BASE+"/"+name).then(r=>{ if(!r.ok) throw new Error(name+" "+r.status); return r.json(); });
+    const get = name => fetch(RES_BASE+"/"+name).then(r=>{ if(!r.ok) throw new Error(name+" "+r.status); return r.json(); });
     return Promise.all([get(RES_FILES.shelters), get(RES_FILES.bases), get(RES_FILES.water)])
       .then(([a,b,c])=>{ RES={ shelters:a.features||[], bases:b.features||[], water:c.features||[] }; return RES; });
   }
@@ -333,7 +346,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // ---- クエスト完了 ----
   window.finishQuest = function(stepNum){
     showQuestMenu();
-    const addResult=(item,text)=>{ if(item && !item.querySelector(".quest-result-text")){ const d=document.createElement("div"); d.className="quest-result-text"; d.innerHTML=text; item.appendChild(d); } };
+    const addResult=(item,text)=>{ if(item && !item.querySelector(".quest-result-text")){ const d=document.createElement("div"); d.className="quest-result-text"; d.textContent=text; item.appendChild(d); } };
     const enableReplay=(item,step)=>{ if(item){ item.onclick=function(){ startQuest(step); }; item.title="クリックしてもう一度確認する"; } };
 
     if (stepNum===1){
@@ -351,7 +364,7 @@ document.addEventListener("DOMContentLoaded", function () {
     } else if (stepNum===3){
       const it=document.getElementById("quest-item-3"); const bt=document.getElementById("btn-step3");
       it.classList.add("completed"); it.classList.remove("active"); if(bt) bt.style.display="none";
-      addResult(it, P.Message||"作者からのメッセージ"); enableReplay(it,3);
+      addResult(it, letterBody()||"作者からのメッセージ"); enableReplay(it,3);
       const viewed=lsGet("bousai_viewed");
       if(!viewed.includes(artId)){ viewed.push(artId); localStorage.setItem("bousai_viewed", JSON.stringify(viewed)); updateHeaderStats(); }
       const post=document.getElementById("post-quest-area"); if(post) post.style.display="block";
@@ -398,13 +411,13 @@ document.addEventListener("DOMContentLoaded", function () {
     let n=1; const bounds=[];
     const addCard=(container,f,num,badgeClass,color)=>{
       const p=f.properties, oid=p.id;
-      const img=(p.images&&p.images[0])?DATA_BASE+"/"+p.images[0]:PLACEHOLDER;
+      const img=B.imageUrl(p)||PLACEHOLDER;
       const item=document.createElement("div");
       item.className="nearby-item compact"; item.style.borderColor=color;
-      item.onclick=()=>{ window.location.href="detail.html?id="+oid; };
+      item.onclick=()=>{ window.location.href="detail.html?id="+encodeURIComponent(oid)+(URL_WS?"&ws="+encodeURIComponent(URL_WS):""); };
       item.innerHTML='<div class="compact-thumb-box"><div class="number-badge-float '+badgeClass+'">'+num+'</div>'
-        +'<img class="compact-thumb" src="'+img+'" onerror="this.style.visibility=\'hidden\'"></div>'
-        +'<div class="compact-info"><div class="compact-author">👤 '+(p.field_25||"匿名")+'</div></div>';
+        +'<img class="compact-thumb" src="'+esc(img)+'" onerror="this.style.visibility=\'hidden\'"></div>'
+        +'<div class="compact-info"><div class="compact-author">👤 '+esc(p.field_25||"匿名")+'</div></div>';
       container.appendChild(item);
       const c=f.geometry&&f.geometry.coordinates;
       if(c){ L.marker([c[1],c[0]],{icon:numIcon(num,color)}).addTo(nearMarkers); bounds.push([c[1],c[0]]); }
@@ -428,14 +441,14 @@ document.addEventListener("DOMContentLoaded", function () {
     pool.forEach((f,i)=>{
       const p=f.properties;
       let to="地域のみんなへ"; const idx=(p.Message||"").indexOf("へ"); if(idx>0&&idx<15) to=p.Message.substring(0,idx+1);
-      const img=(p.images&&p.images[0])?DATA_BASE+"/"+p.images[0]:PLACEHOLDER;
+      const img=B.imageUrl(p)||PLACEHOLDER;
       createFloatingElement(bg, img, "💭 "+to, i);
     });
   };
   function createFloatingElement(container, imgSrc, text, index){
     if(!container) return;
     const div=document.createElement("div"); div.className="floating-card";
-    div.innerHTML='<div class="floating-bubble">'+text+'</div><img src="'+imgSrc+'" class="floating-img" onerror="this.style.visibility=\'hidden\'">';
+    div.innerHTML='<div class="floating-bubble">'+esc(text)+'</div><img src="'+esc(imgSrc)+'" class="floating-img" onerror="this.style.visibility=\'hidden\'">';
     const left = (index%2===0) ? (Math.floor(Math.random()*15)+10) : (Math.floor(Math.random()*15)+75);
     div.style.left=left+"%"; div.style.animationDuration="15s"; div.style.animationDelay=(index*3.0)+"s";
     container.appendChild(div);

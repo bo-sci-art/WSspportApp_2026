@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>作品の管理（防災行動マップ）</title>
+  <link rel="stylesheet" href="./leaflet.css">
+  <link rel="stylesheet" href="./admin_style.css?v=r1212-1">
+</head>
+<body>
+  <header class="adm-header">
+    <h1>作品の管理 <span class="adm-sub">防災アート WS 防災行動マップ</span></h1>
+    <div class="adm-header-right">
+      <span id="workerInfo" class="adm-worker"></span>
+      <button type="button" id="logoutBtn" class="btn btn-ghost" hidden>ログアウト（覚えた合言葉を消す）</button>
+      <a href="./index.html" class="btn btn-ghost">← 防災行動マップに戻る</a>
+    </div>
+  </header>
+
+  <!-- 入口（合言葉の入力） -->
+  <main id="loginView" class="adm-login" hidden>
+    <form id="loginForm" class="login-card" autocomplete="off">
+      <h2>合言葉を入れてください</h2>
+      <p class="login-note">Cloudflare の Worker（bosai-art-submit）に登録した <code>ADMIN_KEY</code> です。</p>
+      <input type="password" id="keyInput" placeholder="合言葉" autocomplete="current-password" required>
+      <label class="login-remember"><input type="checkbox" id="rememberChk"> このPCで覚える</label>
+      <p id="loginError" class="login-error" hidden></p>
+      <button type="submit" id="loginBtn" class="btn btn-primary">入る</button>
+    </form>
+  </main>
+
+  <!-- 一覧 -->
+  <main id="listView" class="adm-main" hidden>
+    <div class="adm-toolbar">
+      <label>WS
+        <select id="wsFilter"><option value="">すべて</option></select>
+      </label>
+      <label>状態
+        <select id="statusFilter">
+          <option value="">すべて</option>
+          <option value="approved">公開中だけ</option>
+          <option value="hidden">非公開だけ</option>
+        </select>
+      </label>
+      <label>並び順
+        <select id="sortOrder">
+          <option value="id">登録した順（id）</option>
+          <option value="name">作者名の順</option>
+        </select>
+      </label>
+      <input type="search" id="searchInput" placeholder="作者名・タイトルで検索">
+      <button type="button" id="reloadBtn" class="btn btn-ghost">読み直す</button>
+      <button type="button" id="exportBtn" class="btn btn-ghost" title="今の WS の絞り込みで、非公開の作品もふくめて GeoJSON に書き出します">書き出し（GeoJSON）</button>
+      <span id="countInfo" class="adm-count"></span>
+    </div>
+
+    <p id="resultMsg" class="adm-result" hidden></p>
+
+    <table class="adm-table">
+      <thead>
+        <tr>
+          <th class="c-chk"><input type="checkbox" id="checkAll" title="表示中の作品を全部選ぶ"></th>
+          <th class="c-img">画像</th>
+          <th class="c-id">id</th>
+          <th class="c-ws">WS</th>
+          <th class="c-num">作者名</th>
+          <th>タイトル</th>
+          <th class="c-place">災害</th>
+          <th class="c-phase">いつの行動</th>
+          <th class="c-date">登録日時</th>
+          <th class="c-status">状態</th>
+          <th class="c-upd">最終修正</th>
+          <th class="c-edit"></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="emptyMsg" class="adm-empty" hidden>作品がありません。</p>
+  </main>
+
+  <!-- 操作ボタン（下に固定） -->
+  <div id="actionBar" class="adm-actionbar" hidden>
+    <div class="sel-btns">
+      <button type="button" id="selectAllBtn" class="btn btn-ghost">全部選ぶ</button>
+      <button type="button" id="selectNoneBtn" class="btn btn-ghost">選ぶのをやめる</button>
+      <span id="selInfo" class="sel-info">0件を選んでいます</span>
+    </div>
+    <div class="act-btns">
+      <button type="button" class="btn btn-show" data-op="show" disabled>公開に戻す</button>
+      <button type="button" class="btn btn-hide" data-op="hide" disabled>非公開にする</button>
+      <button type="button" class="btn btn-delete" data-op="delete" disabled>削除する</button>
+    </div>
+  </div>
+
+  <!-- 確認パネル -->
+  <div id="confirmOverlay" class="adm-overlay" hidden>
+    <div class="confirm-panel" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmWarn" class="confirm-warn" hidden>削除した作品は元に戻せません（D1 の行と R2 の画像の両方を消します）。</p>
+      <ul id="confirmList" class="confirm-list"></ul>
+      <p id="confirmProgress" class="confirm-progress" hidden></p>
+      <div class="confirm-btns">
+        <button type="button" id="confirmCancel" class="btn btn-ghost">やめる</button>
+        <button type="button" id="confirmOk" class="btn btn-primary">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 確認・修正パネル -->
+  <div id="editOverlay" class="adm-overlay edit-overlay" hidden>
+    <div class="edit-panel" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+      <div class="edit-head">
+        <h2 id="editTitle">作品の確認・修正</h2>
+        <button type="button" id="editClose" class="btn btn-ghost">やめる</button>
+      </div>
+      <div class="edit-top">
+        <img id="editImg" class="edit-img" alt="作品の画像">
+        <dl class="edit-meta">
+          <dt>id</dt><dd id="editId"></dd>
+          <dt>状態</dt><dd id="editStatus"></dd>
+          <dt>登録日時</dt><dd id="editCreated"></dd>
+          <dt>最終修正</dt><dd id="editUpdated"></dd>
+          <dt>移行前</dt><dd id="editLegacy"></dd>
+        </dl>
+      </div>
+      <p class="edit-note">直したいところを書きかえて、いちばん下の「保存する」を押してください。直したところは黄色になります。</p>
+
+      <form id="editForm" class="edit-form" autocomplete="off" novalidate>
+        <div class="ef" data-field="ws">
+          <label class="ef-label" for="efWs">WS <span class="ef-hint">（半角の英数字・-・_。40文字まで。例：20261212）</span></label>
+          <input type="text" id="efWs" maxlength="40" autocapitalize="off" spellcheck="false">
+          <p class="ef-hint" id="efWsName"></p>
+        </div>
+        <div class="ef" data-field="field_25">
+          <label class="ef-label" for="efName">作者名 <span class="ef-hint">（ニックネーム可）</span></label>
+          <input type="text" id="efName" maxlength="100" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="ef" data-field="Message">
+          <label class="ef-label" for="efTitle">作品タイトル</label>
+          <input type="text" id="efTitle" maxlength="300">
+        </div>
+        <div class="ef" data-field="Body">
+          <label class="ef-label" for="efBody">この作品で伝えたいメッセージ</label>
+          <textarea id="efBody" rows="4" maxlength="2000"></textarea>
+        </div>
+        <div class="ef" data-field="Mabling">
+          <label class="ef-label" for="efMabling">マーブリングで表現したこと</label>
+          <textarea id="efMabling" rows="3" maxlength="3000"></textarea>
+        </div>
+        <div class="ef" data-field="collage">
+          <label class="ef-label" for="efCollage">コラージュで表現したこと</label>
+          <textarea id="efCollage" rows="3" maxlength="3000"></textarea>
+        </div>
+        <div class="ef" data-field="field_23">
+          <div class="ef-label">いつの行動か <span class="ef-hint">（いくつでも）</span></div>
+          <div id="efPhases" class="ef-choices"></div>
+        </div>
+        <div class="ef" data-field="field_24">
+          <div class="ef-label">題材にした災害 <span class="ef-hint">（いくつでも。「古い値」は移行した作品にもとからある値で、そのまま残せます）</span></div>
+          <div id="efHazards" class="ef-choices"></div>
+        </div>
+        <div class="ef" data-field="pin">
+          <div class="ef-label">ピンの位置 <span class="ef-hint">（地図の枠の中をタップすると、そこに動きます）</span></div>
+          <div id="efPinMap" class="ef-pin-map"></div>
+          <p id="efPinNote" class="ef-pin-note"></p>
+        </div>
+        <p id="editError" class="edit-error" hidden></p>
+        <div class="edit-btns">
+          <button type="button" id="editCancel" class="btn btn-ghost">やめる</button>
+          <button type="submit" id="editSave" class="btn btn-primary">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ページの中の確認（保存してよいか・保存せずに閉じるか） -->
+  <div id="dlgOverlay" class="adm-overlay dlg-overlay" hidden>
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle">
+      <h2 id="dlgTitle"></h2>
+      <div id="dlgBody" class="dlg-body"></div>
+      <div class="confirm-btns">
+        <button type="button" id="dlgCancel" class="btn btn-ghost">戻る</button>
+        <button type="button" id="dlgOk" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../common/config.js?v=r1212-1"></script>
+  <script src="./leaflet.js"></script>
+  <script src="./admin_script.js?v=r1212-1"></script>
+</body>
+</html>

@@ -6,7 +6,7 @@
   <title>作品詳細 - 防災行動マップ</title>
   
   <link rel="stylesheet" href="./leaflet.css">
-  <link rel="stylesheet" href="detail_style.css">
+  <link rel="stylesheet" href="detail_style.css?v=r1212-1">
 </head>
 <body>
 
@@ -135,14 +135,14 @@
             <div class="info-box-container">
               <div id="step1-info" style="display: none;">
                 <div class="box-header">
-                  <span class="icon">🕵️</span> 作者が見つけた災害リスク
+                  <span class="icon">🕵️</span> マーブリングで表現したこと<small class="box-sub">作者が見つけた災害リスク</small>
                 </div>
                 <div id="mabling-text" class="box-content-text">読み込み中...</div>
               </div>
               
               <div id="step2-info" style="display: none;">
                 <div class="box-header action-theme">
-                  <span class="icon">🏃</span> 作者が考えた防災行動
+                  <span class="icon">🏃</span> コラージュで表現したこと<small class="box-sub">作者が考えた防災行動</small>
                 </div>
                 <div id="collage-text" class="box-content-text">読み込み中...</div>
               </div>
@@ -190,6 +190,7 @@
                 <div class="letter-header">Message</div>
                 <div class="letter-body">
                   <div id="message-addressee" class="message-addressee"></div>
+                  <h3 id="letter-title" class="letter-title"></h3>
                   <p id="author-message-text">読み込み中...</p>
                 </div>
                 <div class="letter-footer">
@@ -282,7 +283,8 @@
     </div>
 
   </div> <script src="./leaflet.js"></script>
-  <script src="./detail_script.js?v=20261013"></script>
+  <script src="../common/config.js?v=r1212-1"></script>
+  <script src="./detail_script.js?v=r1212-1"></script>
 
 </body>
 </html>

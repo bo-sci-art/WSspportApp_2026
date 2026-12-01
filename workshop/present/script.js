@@ -1,7 +1,10 @@
 /* =========================================================
    防災行動マップ（present） Leaflet + 国土地理院版
-   - ArcGIS / Survey123 を廃止し、data/artworks.geojson を読む
-   - UI・挙動は既存のまま。地図エンジンとハザード重ねのみ差し替え
+   - 作品は Cloudflare Worker の GET /artworks から読む（D1。公開中の作品だけ）。画像は Worker の /images/<key>
+   - URL に ?ws=20261212 があれば、その WS の作品だけを出す（画面にも WS 名を出す）。
+     なければ今までの WS の作品を全部出し、「WS」で絞り込める（一覧は作品の ws から作る）
+   - 作者名・タイトルで探す検索窓、絞り込みはいつも表示、ヘッダーの ⚙ から管理画面へ（箕輪小版 4f1ecdc・761c8fd）
+   - 取り下げは管理画面の「非公開」で行う（10/18 版の HIDDEN_IDS はやめた）
    ========================================================= */
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -12,16 +15,17 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // 統合時はここを "../../data" に変えるだけ（present から見た data/ の相対パス）
-  const DATA_BASE = "https://raw.githubusercontent.com/bo-sci-art/WSspportApp_2026/main/data";
-  const HIDDEN_IDS = [];   // 非表示にしたい作品idを入れる（取り下げ用の安全弁）
+  const B = window.BOSAI;
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  // URL の ?ws=（あればその WS だけ）
+  const URL_WS = (() => { const v = (new URLSearchParams(location.search).get("ws") || "").trim(); return B.wsOk(v) ? v : null; })();
 
   /* ---------- 1. 地図（国土地理院タイル） ---------- */
   const bases = {
     white: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {maxZoom:18, attribution:"地理院タイル（淡色地図）"}),
     sat:   L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", {maxZoom:18, attribution:"地理院タイル（写真）"})
   };
-  const map = L.map("viewDiv", { center:[35.5385,139.6335], zoom:14, layers:[bases.white], zoomControl:true });
+  const map = L.map("viewDiv", { center:B.areaCenter(), zoom:14, layers:[bases.white], zoomControl:true });
   L.control.scale({imperial:false}).addTo(map);
   let curBase = bases.white;
   function setBase(k){
@@ -165,12 +169,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const PHASE_LABEL_TO_KEY = { "事前":"prior", "災害時":"during", "復旧時":"recovery" };
   function phasesOf(p){
     const f23 = (p.field_23 || "").trim();
-    if (f23) return f23.split(/[,、]\s*/).map(x => PHASE_LABEL_TO_KEY[x.trim()]).filter(Boolean);
+    if (f23) return B.splitList(f23).map(x => PHASE_LABEL_TO_KEY[x]).filter(Boolean);
     const t = (p.Message||"") + (p.collage||"") + (p.Mabling||"");
     return Object.keys(phaseKeywords).filter(k => phaseKeywords[k].some(kw => t.includes(kw)));
   }
 
-  let currentCategory = "all", currentPhase = "all";
+  let currentCategory = "all", currentPhase = "all", currentWs = URL_WS || "all", searchText = "";
   let isHeartFilterOn = false, isActionFilterOn = false;
   let ALL = [];                 // 全作品（features）
   const markerById = {};        // id -> circleMarker
@@ -185,7 +189,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /* ---------- 4. フィルタ判定 ---------- */
   function passFilter(p){
-    if (HIDDEN_IDS.includes(p.id)) return false;
+    if (currentWs !== "all" && p.ws !== currentWs) return false;
+    if (searchText){
+      // 全角の英数字は半角にそろえ、大文字・小文字を区別しない
+      const norm = s => String(s || "").replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).toLowerCase();
+      if (!norm((p.field_25 || "") + " " + (p.Message || "")).includes(norm(searchText))) return false;
+    }
     if (currentCategory !== "all" && !categories(p.field_24).includes(currentCategory)) return false;
     if (currentPhase !== "all" && !phasesOf(p).includes(currentPhase)) return false;
     if (isHeartFilterOn || isActionFilterOn){
@@ -242,7 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
     m.setZIndexOffset(1000);
     const f = ALL.find(x => x.properties.id === id);
     if (f){
-      m.bindTooltip("✉️ " + extractAddressee(f.properties), { permanent:true, direction:"top", className:"addressee-tip" }).openTooltip();
+      m.bindTooltip("✉️ " + esc(extractAddressee(f.properties)), { permanent:true, direction:"top", className:"addressee-tip" }).openTooltip();
     }
   }
 
@@ -266,17 +275,19 @@ document.addEventListener("DOMContentLoaded", () => {
       if (hearts.includes(id))  icons += " <span style='color:#ff69b4;'>💖</span>";
       if (actions.includes(id)) icons += " <span style='color:#fbc02d;'>✨</span>";
       const ribbon = viewed.includes(id) ? '<div class="ribbon-wrapper"><div class="ribbon-text">鑑賞済</div></div>' : "";
-      const imgUrl = (p.images && p.images[0]) ? DATA_BASE + "/" + p.images[0] : "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+      const imgUrl = B.imageUrl(p) || "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
       const card = document.createElement("div");
       card.className = "art-card";
       card.id = "card-" + id;
       card.innerHTML = ribbon +
-        '<img src="'+imgUrl+'" class="art-card-img" id="img-'+id+'" onerror="this.style.visibility=\'hidden\'">' +
-        '<div class="art-card-info"><div class="art-title">作者：'+(p.field_25||"作者不明")+
-        '<span style="float:right; font-size:0.8em;">'+icons+'</span></div></div>';
+        '<img src="'+esc(imgUrl)+'" class="art-card-img" id="img-'+esc(id)+'" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
+        '<div class="art-card-info"><div class="art-title">'+esc(p.Message || "（タイトルなし）")+'</div>' +
+        '<div class="art-author">作者：'+esc(p.field_25||"作者不明")+
+        '<span style="float:right; font-size:0.9em;">'+icons+'</span></div>' +
+        (currentWs === "all" && p.ws ? '<div class="art-ws">'+esc(B.wsName(p.ws))+'</div>' : '') + '</div>';
       card.addEventListener("click", () => {
         highlightCardInSidebar(id);
-        setTimeout(() => { window.location.href = "detail.html?id=" + id; }, 300);
+        setTimeout(() => { window.location.href = "detail.html?id=" + encodeURIComponent(id) + (URL_WS ? "&ws=" + encodeURIComponent(URL_WS) : ""); }, 300);
       });
       listContainer.appendChild(card);
     });
@@ -357,8 +368,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateHeaderStats(){
     document.getElementById("header-heart-count").textContent = getHearts().length;
     document.getElementById("header-action-count").textContent = getActions().length;
-    const total = ALL.filter(f => !HIDDEN_IDS.includes(f.properties.id)).length;
-    const viewed = getViewed().filter(id => !HIDDEN_IDS.includes(id)).length;
+    const ids = ALL.filter(f => currentWs === "all" || f.properties.ws === currentWs).map(f => f.properties.id);
+    const total = ids.length;
+    const viewed = getViewed().filter(id => ids.includes(id)).length;
     const el = document.getElementById("view-count");
     if (el) el.textContent = viewed + "/" + total;
   }
@@ -387,12 +399,34 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // 絞り込みの開閉
-  const fHeader = document.querySelector(".filter-main-header");
-  if (fHeader) fHeader.onclick = () => {
-    document.querySelector(".filter-content").classList.toggle("closed");
-    document.querySelector(".toggle-icon").classList.toggle("closed");
-  };
+  // 絞り込みは、トグルに入れずいつも出しておく（ハザードマップを重ねながら作品を見られるように。箕輪小版 4f1ecdc）
+
+  // 検索窓（作者名・タイトル）
+  const searchInput = document.getElementById("art-search");
+  if (searchInput) searchInput.addEventListener("input", () => { searchText = searchInput.value.trim(); applyFilters(); });
+
+  // WS：URL に ?ws があればその WS だけ（画面に名前を出す）。なければ作品の ws から一覧を作って絞り込めるように
+  const wsBadge = document.getElementById("ws-badge");
+  const wsGroup = document.getElementById("ws-filter-group");
+  const wsSelect = document.getElementById("ws-filter");
+  if (URL_WS){
+    if (wsBadge){ wsBadge.textContent = B.wsName(URL_WS); wsBadge.hidden = false; }
+    if (wsGroup) wsGroup.hidden = true;
+    const all = document.getElementById("all-ws-link");
+    if (all){ all.hidden = false; all.href = "index.html"; }
+  }
+  function renderWsOptions(){
+    if (URL_WS || !wsSelect) return;
+    const list = Array.from(new Set(ALL.map(f => f.properties.ws).filter(Boolean))).sort().reverse();
+    wsSelect.innerHTML = '<option value="all">すべての WS（' + ALL.length + '件）</option>' +
+      list.map(w => '<option value="' + esc(w) + '">' + esc(B.wsName(w)) + '（' + ALL.filter(f => f.properties.ws === w).length + '件）</option>').join("");
+    wsSelect.value = currentWs;
+    wsSelect.onchange = () => { currentWs = wsSelect.value; applyFilters(); fitToVisible(); };
+  }
+  function fitToVisible(){
+    const pts = ALL.filter(f => passFilter(f.properties)).map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+    if (pts.length) { try { map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom:15 }); } catch(e){} }
+  }
 
   // 災害種チップに色ドットを付与
   function addCategoryDots(){
@@ -422,21 +456,21 @@ document.addEventListener("DOMContentLoaded", () => {
   /* ---------- 10. データ読み込み ---------- */
   const listContainer = document.getElementById("art-list-container");
   listContainer.innerHTML = '<div style="text-align:center;padding:30px;color:#888;">作品を読み込み中…</div>';
-  fetch(DATA_BASE + "/artworks.geojson")
+  fetch(B.WORKER_URL + "/artworks" + (URL_WS ? "?ws=" + encodeURIComponent(URL_WS) : ""), { cache:"no-store" })
     .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(gj => {
-      ALL = gj.features.filter(f => f.properties && f.properties.id && !HIDDEN_IDS.includes(f.properties.id));
+      ALL = (gj.features || []).filter(f => f.properties && f.properties.id && f.geometry && f.geometry.coordinates);
       addCategoryDots();
+      renderWsOptions();
       applyFilters();
-      try {
-        const b = L.latLngBounds(ALL.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]));
-        map.fitBounds(b.pad(0.15), { maxZoom:15 });
-      } catch(e){}
+      // 最初に地図を合わせたときは「このエリアで再検索」を出さない
+      if (ALL.length) { map.once("moveend", () => { searchBtn.style.display = "none"; }); fitToVisible(); }
       searchBtn.style.display = "none";
+      if (!ALL.length) listContainer.innerHTML = '<div style="text-align:center;padding:30px;color:#888;">' + (URL_WS ? esc(B.wsName(URL_WS)) + ' の作品はまだありません' : 'まだ作品がありません') + '</div>';
     })
     .catch(err => {
       console.error("作品データの読み込みに失敗", err);
-      listContainer.innerHTML = '<div style="text-align:center;padding:30px;color:#c0503a;">作品データを読み込めませんでした。<br><span style="font-size:.8em;color:#888;">ブラウザで開いているか、data/artworks.geojson の場所をご確認ください。</span></div>';
+      listContainer.innerHTML = '<div style="text-align:center;padding:30px;color:#c0503a;">作品データを読み込めませんでした。<br><span style="font-size:.8em;color:#888;">インターネットにつながっているか確かめて、ページを開き直してください。</span></div>';
     });
 
   /* ---------- チュートリアル（既存のまま） ---------- */

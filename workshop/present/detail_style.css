@@ -1779,3 +1779,9 @@ html, body {
   .info-box-container { max-height: 28vh; overflow-y: auto; }
   .map-wrapper { height: 320px !important; min-height: 320px; }
 }
+
+/* ===== 2026/12 改修：3つの説明・タイトル ===== */
+.box-sub { display: block; font-size: .72em; font-weight: 500; opacity: .75; margin-top: 2px; }
+.letter-title { margin: 4px 0 10px; font-size: 1.15em; line-height: 1.5; }
+.artwork-title-label { font-weight: bold; font-size: 1.05em; margin-bottom: 2px; }
+.artwork-ws-label { font-size: .8em; color: #155b65; }
