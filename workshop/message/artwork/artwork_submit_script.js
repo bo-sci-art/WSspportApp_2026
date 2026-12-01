@@ -1,353 +1,108 @@
-/**
- * Artwork Submit Page - JavaScript
- * Handles form input, image upload, validation, and localStorage saving
- */
+// workshop/message/artwork/artwork_submit_script.js：④ 作品のメッセージ
+// 保存先：localStorage.bosai_artworkSubmit = { title, body, marbling, collage, phases:[…], name, creationDate, updatedAt }
+//   入力するたびに保存し、戻ってきたら復元する。「確認へ」（nav.js）で必須の項目がそろっていなければ進まない
+//   必須：タイトル・メッセージ・いつの行動か（1つ以上）・作者名。マーブリング／コラージュで表現したことは任意
+(function () {
+  var B = window.BOSAI;
+  var KEY = 'bosai_artworkSubmit';
+  var state = { title: '', body: '', marbling: '', collage: '', phases: [], name: '', creationDate: '' };
+  function $(id) { return document.getElementById(id); }
+  function err(fld, show) { var e = $(fld).querySelector('.fld__err'); if (e) e.hidden = !show; $(fld).classList.toggle('has-err', !!show); }
 
-// ============================================
-// Configuration
-// ============================================
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+      ['title', 'body', 'marbling', 'collage', 'name', 'creationDate'].forEach(function (k) { state[k] = typeof d[k] === 'string' ? d[k] : ''; });
+      var known = B.PHASES.map(function (p) { return p.value; });
+      state.phases = Array.isArray(d.phases) ? known.filter(function (v) { return d.phases.indexOf(v) >= 0; }) : [];
+    } catch (e) { console.warn(e); }
+    $('f-title').value = state.title;
+    $('f-body').value = state.body;
+    $('f-marbling').value = state.marbling;
+    $('f-collage').value = state.collage;
+    $('f-name').value = state.name;
+  }
+  function save() {
+    if (!state.creationDate) state.creationDate = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, state, { updatedAt: new Date().toISOString() }))); } catch (e) { console.warn(e); }
+  }
 
-const CONFIG = {
-    // Navigation URLs
-    backUrl: '../../collage/Log/log_collage.html',
-    nextUrl: '../lastconfirm/final_submit.html', // Placeholder for confirmation page
-    
-    // localStorage key
-    storageKey: 'artworkSubmit',
-    
-    // Validation
-    maxImageSize: 10 * 1024 * 1024, // 10MB
-};
-
-// ============================================
-// State Management
-// ============================================
-
-const state = {
-    title: '',
-    //imageFile: null,
-    //imageDataUrl: null,
-    creatorName: ''
-};
-
-// ============================================
-// DOM Elements
-// ============================================
-
-const elements = {
-    titleInput: document.getElementById('artworkTitle'),
-    //imageInput: document.getElementById('artworkImage'),
-    nameInput: document.getElementById('creatorName'),
-    //imagePreview: document.getElementById('imagePreview'),
-    previewImg: document.getElementById('previewImg'),
-    removeImageBtn: document.getElementById('removeImage'),
-    titleValidation: document.getElementById('titleValidation'),
-    //imageValidation: document.getElementById('imageValidation'),
-    nameValidation: document.getElementById('nameValidation'),
-    backBtn: document.getElementById('backBtn'),
-    nextBtn: document.getElementById('nextBtn')
-};
-
-// ============================================
-// Initialization
-// ============================================
-
-function init() {
-    console.log('Initializing Artwork Submit page...');
-    
-    // Load saved data if exists
-    loadSavedData();
-    
-    // Set up event listeners
-    setupEventListeners();
-    
-    // Update button state
-    updateNextButtonState();
-    
-    console.log('Initialization complete');
-}
-
-// ============================================
-// Event Listeners
-// ============================================
-
-function setupEventListeners() {
-    // Title input
-    if (elements.titleInput) {
-        elements.titleInput.addEventListener('input', handleTitleInput);
-        elements.titleInput.addEventListener('blur', () => validateField('title'));
-    }
-    
-    // Image upload
-    if (elements.imageInput) {
-        elements.imageInput.addEventListener('change', handleImageUpload);
-    }
-    
-    // Remove image
-    if (elements.removeImageBtn) {
-        elements.removeImageBtn.addEventListener('click', removeImage);
-    }
-    
-    // Name input
-    if (elements.nameInput) {
-        elements.nameInput.addEventListener('input', handleNameInput);
-        elements.nameInput.addEventListener('blur', () => validateField('name'));
-    }
-    
-    // Navigation buttons
-    if (elements.backBtn) {
-        elements.backBtn.addEventListener('click', handleBack);
-    }
-    
-    if (elements.nextBtn) {
-        elements.nextBtn.addEventListener('click', handleNext);
-    }
-}
-
-// ============================================
-// Input Handlers
-// ============================================
-
-function handleTitleInput(event) {
-    state.title = event.target.value.trim();
-    
-    if (state.title.length > 0) {
-        elements.titleValidation.style.display = 'none';
-    }
-    
-    updateNextButtonState();
-    autoSave();
-}
-
-function handleNameInput(event) {
-    state.creatorName = event.target.value.trim();
-    
-    if (state.creatorName.length > 0) {
-        elements.nameValidation.style.display = 'none';
-    }
-    
-    updateNextButtonState();
-    autoSave();
-}
-
-function handleImageUpload(event) {
-    const file = event.target.files[0];
-    
-    if (!file) return;
-    
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-        alert('画像ファイルを選択してください。');
-        event.target.value = '';
-        return;
-    }
-    
-    // Validate file size
-    if (file.size > CONFIG.maxImageSize) {
-        alert('ファイルサイズは10MB以下にしてください。');
-        event.target.value = '';
-        return;
-    }
-    
-    // Read and display image
-    const reader = new FileReader();
-    
-    reader.onload = function(e) {
-        state.imageFile = file;
-        state.imageDataUrl = e.target.result;
-        
-        // Display preview
-        elements.previewImg.src = e.target.result;
-        elements.imagePreview.style.display = 'block';
-        
-        // Hide validation message
-        elements.imageValidation.style.display = 'none';
-        
-        // Update button state
-        updateNextButtonState();
-        
-        // Save to localStorage
-        autoSave();
-    };
-    
-    reader.onerror = function() {
-        alert('画像の読み込みに失敗しました。');
-    };
-    
-    reader.readAsDataURL(file);
-}
-
-function removeImage() {
-    state.imageFile = null;
-    state.imageDataUrl = null;
-    
-    elements.imageInput.value = '';
-    elements.imagePreview.style.display = 'none';
-    elements.previewImg.src = '';
-    
-    updateNextButtonState();
-    autoSave();
-}
-
-// ============================================
-// Validation
-// ============================================
-
-function validateField(fieldName) {
-    switch(fieldName) {
-        case 'title':
-            if (state.title.length === 0) {
-                elements.titleValidation.style.display = 'block';
-                return false;
-            }
-            elements.titleValidation.style.display = 'none';
-            return true;
-            
-        case 'image':
-            if (!state.imageDataUrl) {
-                elements.imageValidation.style.display = 'block';
-                return false;
-            }
-            elements.imageValidation.style.display = 'none';
-            return true;
-            
-        case 'name':
-            if (state.creatorName.length === 0) {
-                elements.nameValidation.style.display = 'block';
-                return false;
-            }
-            elements.nameValidation.style.display = 'none';
-            return true;
-            
-        default:
-            return false;
-    }
-}
-
-function validateForm() {
-    const titleValid = validateField('title');
-    const nameValid = validateField('name');
-    return titleValid && nameValid;
-}
-
-function updateNextButtonState() {
-    const hasTitle = elements.titleInput.value.trim().length > 0;
-    const hasImage = state.imageDataUrl !== null;
-    const hasName = elements.nameInput.value.trim().length > 0;
-    
-    elements.nextBtn.disabled = !(hasTitle && hasImage && hasName);
-}
-
-// ============================================
-// Data Persistence (localStorage)
-// ============================================
-
-function saveData() {
-    const data = {
-        title: elements.titleInput.value.trim(),
-        imageDataUrl: state.imageDataUrl,
-        creatorName: elements.nameInput.value.trim()
-    };
-    
-    localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
-    console.log('Data saved to localStorage');
-}
-
-function autoSave() {
-    saveData();
-}
-
-function loadSavedData() {
-    const savedData = localStorage.getItem(CONFIG.storageKey);
-    
-    if (savedData) {
-        try {
-            const data = JSON.parse(savedData);
-            console.log('Loaded saved data');
-            
-            // Restore title
-            if (data.title) {
-                elements.titleInput.value = data.title;
-                state.title = data.title;
-            }
-            
-            // Restore image
-            if (data.imageDataUrl) {
-                state.imageDataUrl = data.imageDataUrl;
-                elements.previewImg.src = data.imageDataUrl;
-                elements.imagePreview.style.display = 'block';
-            }
-            
-            // Restore name
-            if (data.creatorName) {
-                elements.nameInput.value = data.creatorName;
-                state.creatorName = data.creatorName;
-            }
-        } catch (e) {
-            console.error('Error loading saved data:', e);
-        }
-    }
-}
-
-// ============================================
-// Navigation
-// ============================================
-
-function handleBack() {
-    // Save current state before leaving
-    saveData();
-    window.location.href = CONFIG.backUrl;
-}
-
-function handleNext() {
-    // Validate before proceeding
-    if (!validateForm()) {
-        console.log('Validation failed');
-        return;
-    }
-    
-    // Save data to localStorage
-    saveData();
-    
-    // Navigate to next page
-    console.log('Proceeding to confirmation page...');
-    window.location.href = CONFIG.nextUrl;
-}
-
-// ============================================
-// Keyboard Shortcuts
-// ============================================
-
-function setupKeyboardShortcuts() {
-    document.addEventListener('keydown', (event) => {
-        // Ctrl/Cmd + Enter to submit
-        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-            event.preventDefault();
-            if (!elements.nextBtn.disabled) {
-                handleNext();
-            }
-        }
+  function renderPhases() {
+    var box = $('f-phases');
+    box.innerHTML = '';
+    B.PHASES.forEach(function (p) {
+      var on = state.phases.indexOf(p.value) >= 0;
+      var lab = document.createElement('label');
+      lab.className = 'phase' + (on ? ' on' : '');
+      lab.innerHTML = '<input type="checkbox"><span class="phase__name"></span><span class="phase__desc"></span>';
+      lab.querySelector('.phase__name').textContent = p.label;
+      lab.querySelector('.phase__desc').textContent = p.desc;
+      var cb = lab.querySelector('input');
+      cb.value = p.value; cb.checked = on;
+      cb.addEventListener('change', function () {
+        var set = state.phases.filter(function (v) { return v !== p.value; });
+        if (cb.checked) set.push(p.value);
+        state.phases = B.PHASES.map(function (x) { return x.value; }).filter(function (v) { return set.indexOf(v) >= 0; });
+        lab.classList.toggle('on', cb.checked);
+        if (state.phases.length) err('fld-phases', false);
+        save();
+      });
+      box.appendChild(lab);
     });
-}
+  }
 
-// ============================================
-// Initialize on DOM Ready
-// ============================================
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-        init();
-        setupKeyboardShortcuts();
+  function bind(id, key, fld, required) {
+    var el = $(id);
+    el.addEventListener('input', function () {
+      state[key] = el.value.trim();
+      if (required && state[key]) err(fld, false);
+      save();
     });
-} else {
-    init();
-    setupKeyboardShortcuts();
-}
+    if (required) el.addEventListener('blur', function () { if (!state[key]) err(fld, true); });
+  }
+  bind('f-title', 'title', 'fld-title', true);
+  bind('f-body', 'body', 'fld-body', true);
+  bind('f-marbling', 'marbling', 'fld-marbling', false);
+  bind('f-collage', 'collage', 'fld-collage', false);
+  bind('f-name', 'name', 'fld-name', true);
 
-// ============================================
-// Save before leaving
-// ============================================
+  function validate() {
+    state.name = B.cleanName($('f-name').value);
+    var miss = [];
+    if (!state.title) { err('fld-title', true); miss.push('fld-title'); }
+    if (!state.body) { err('fld-body', true); miss.push('fld-body'); }
+    if (!state.phases.length) { err('fld-phases', true); miss.push('fld-phases'); }
+    if (!state.name) { err('fld-name', true); miss.push('fld-name'); }
+    save();
+    if (miss.length) { $(miss[0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
+    return true;
+  }
 
-window.addEventListener('beforeunload', () => {
-    saveData();
-});
+  // ---------- 作品（左半分）。タップで拡大 ----------
+  function showArtwork() {
+    window.BOSAI_ART.ensure().then(function (src) {
+      var img = $('artPreview'), empty = $('artEmpty');
+      if (!src) { empty.textContent = '作品の絵が見つかりません。「◀ 戻る」でコラージュを開いてください。'; return; }
+      img.src = src; img.hidden = false; empty.hidden = true; $('artHint').hidden = false;
+      $('artZoomImg').src = src;
+      $('artFrame').addEventListener('click', function () { $('artZoom').hidden = false; });
+      $('artZoom').addEventListener('click', function () { $('artZoom').hidden = true; });
+    });
+  }
+
+  // 確認画面の「直す」から開いたとき：#f-body などの欄へ移る
+  function focusFromHash() {
+    var id = (location.hash || '').slice(1);
+    var el = id && document.getElementById(id);
+    if (!el) return;
+    var fld = el.closest('.fld');
+    if (fld) { fld.scrollIntoView({ block: 'center' }); fld.classList.add('flash'); }
+  }
+
+  load();
+  renderPhases();
+  showArtwork();
+  focusFromHash();
+  window.WS_STEP.beforeNext = validate;
+  window.WS_STEP.beforeLeave = save;
+})();

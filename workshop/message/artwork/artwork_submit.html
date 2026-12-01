@@ -1,91 +1,83 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>作品をまとめる | ワークショップ</title>
-    <link rel="stylesheet" href="./artwork_submit_styles.css">
-    <link rel="stylesheet" href="../../common/log-fit.css?v=20261013">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>作品のメッセージ</title>
+  <script>
+    window.WS_STEP = {
+      title: '④ 作品のメッセージを書く',
+      flow: { current: 4 },
+      prev: '../../collage/app/index.html',
+      next: '../lastconfirm/final_submit.html',
+      nextLabel: '確認へ ▶',
+      editNext: '../lastconfirm/final_submit.html'
+    };
+  </script>
+  <link rel="stylesheet" href="../../common/styles.css?v=r1212-1">
+  <link rel="stylesheet" href="../message.css?v=r1212-1">
 </head>
-<body>
-    <!-- Main Container -->
-    <div class="container">
-        
-        <!-- Header -->
-        <header class="page-header">
-            <div class="step-indicator">STEP 4 / 4</div>
-            <h1 class="page-title">作品をまとめる</h1>
-            <p class="page-subtitle">ここまでの体験で生まれた作品を、誰かに届けるためにまとめてみましょう。</p>
-        </header>
+<body class="msg-page">
+  <main class="msg-split">
+    <!-- 左：作品（タップで拡大） -->
+    <section class="msg-art" aria-label="あなたの作品">
+      <button type="button" class="msg-art__frame" id="artFrame" aria-label="作品を大きく見る">
+        <img id="artPreview" alt="あなたの作品" hidden>
+        <span class="msg-art__empty" id="artEmpty">作品を読み込んでいます…</span>
+      </button>
+      <p class="msg-art__hint" id="artHint" hidden>🔍 タップすると大きく見られます</p>
+    </section>
 
-        <!-- Main Content -->
-        <main class="content">
+    <!-- 右：記入欄（ここだけスクロール） -->
+    <section class="msg-form" id="msgForm">
+      <div class="fld" id="fld-title">
+        <label class="fld__label" for="f-title">作品タイトル <span class="req">必須</span></label>
+        <input type="text" id="f-title" class="fld__input" maxlength="60" autocomplete="off"
+               placeholder="例）水が来る前に、高いところへ">
+        <p class="fld__err" hidden>⚠️ タイトルを入力してください</p>
+      </div>
 
-            <!-- Guide Section -->
-            <section class="guide-section">
-                <div class="guide-text">
-                    <p>・この作品は、誰に見てほしいですか？</p>
-                    <p>・その人に、どんな思いや気づきを伝えたいですか？</p>
-                    <p>・色や形、コラージュは、その思いをどう表していますか？</p>
-                </div>
-            </section>
+      <div class="fld" id="fld-body">
+        <label class="fld__label" for="f-body">この作品で伝えたいメッセージ <span class="req">必須</span></label>
+        <textarea id="f-body" class="fld__input" rows="4" maxlength="400"
+                  placeholder="作品を見た人に伝えたいこと、行動してほしいことを書いてください"></textarea>
+        <p class="fld__err" hidden>⚠️ メッセージを入力してください</p>
+      </div>
 
-            <!-- Input Section 1: Title -->
-            <section class="input-section">
-                <h2 class="section-title">
-                    作品タイトル（メッセージ）
-                    <span class="required-badge">必須</span>
-                </h2>
-                
-                <input 
-                    type="text" 
-                    id="artworkTitle" 
-                    class="title-input"
-                    placeholder="例：高台に向かって走れ！"
-                    aria-label="作品タイトル"
-                    required
-                />
+      <div class="fld" id="fld-marbling">
+        <label class="fld__label" for="f-marbling">マーブリングで表現したこと <span class="opt">任意</span></label>
+        <textarea id="f-marbling" class="fld__input" rows="3" maxlength="400"
+                  placeholder="例）鶴見川があふれて、水がまちに広がっていく様子"></textarea>
+      </div>
 
-                <div class="validation-message" id="titleValidation" style="display: none;">
-                    ⚠️ 作品タイトルを入力してください
-                </div>
-            </section>
+      <div class="fld" id="fld-collage">
+        <label class="fld__label" for="f-collage">コラージュで表現したこと <span class="opt">任意</span></label>
+        <textarea id="f-collage" class="fld__input" rows="3" maxlength="400"
+                  placeholder="例）家族で声をかけ合って、坂の上の避難場所へ向かう様子"></textarea>
+      </div>
 
-            <!-- Input Section 3: Creator Name -->
-            <section class="input-section">
-                <h2 class="section-title">
-                    ペンネーム
-                    <span class="required-badge">必須</span>
-                </h2>
-                
-                <input 
-                    type="text" 
-                    id="creatorName" 
-                    class="name-input"
-                    placeholder="ペンネーム可（例：chiba / anonymous）"
-                    aria-label="制作者名"
-                    required
-                />
+      <div class="fld" id="fld-phases">
+        <p class="fld__label">いつの行動か <span class="req">必須</span><span class="fld__note">いくつでも選べます</span></p>
+        <div class="phase-grid" id="f-phases"></div>
+        <p class="fld__err" hidden>⚠️ 1つ以上選んでください</p>
+      </div>
 
-                <div class="validation-message" id="nameValidation" style="display: none;">
-                    ⚠️ ペンネームを入力してください
-                </div>
-            </section>
+      <div class="fld" id="fld-name">
+        <label class="fld__label" for="f-name">作者名 <span class="req">必須</span></label>
+        <input type="text" id="f-name" class="fld__input" maxlength="30" autocomplete="off" placeholder="ニックネームでかまいません">
+        <p class="fld__note fld__note--block">防災行動マップに作品と一緒に表示されます。本名でなくてかまいません。</p>
+        <p class="fld__err" hidden>⚠️ 作者名を入力してください</p>
+      </div>
+    </section>
+  </main>
 
-        </main>
+  <!-- 拡大表示 -->
+  <div class="msg-zoom" id="artZoom" hidden><img id="artZoomImg" alt="作品の拡大"></div>
 
-        <!-- Footer Navigation -->
-        <footer class="page-footer">
-            <button type="button" class="btn-secondary" id="backBtn">
-                ← 戻る
-            </button>
-            <button type="button" class="btn-primary" id="nextBtn" disabled>
-                入力内容を確認へ →
-            </button>
-        </footer>
-
-    </div>
-
-    <script src="./artwork_submit_script.js"></script>
+  <script src="../../common/config.js?v=r1212-1"></script>
+  <script src="../../common/progress.js?v=r1212-1"></script>
+  <script src="../artwork_image.js?v=r1212-1"></script>
+  <script src="./artwork_submit_script.js?v=r1212-1"></script>
+  <script src="../../common/nav.js?v=r1212-1"></script>
 </body>
 </html>
