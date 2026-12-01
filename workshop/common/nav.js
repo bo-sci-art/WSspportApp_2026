@@ -1,247 +1,139 @@
-// workshop/common/nav.js
-// ★★★ 改修版：体験ページ用ステップインジケーター対応 ★★★
+// workshop/common/nav.js（大人向けWS版。箕輪小版 3f6aef4・562577c・2fbedb6 の nav.js から。言葉は大人向け）
+// ヘッダー（戻る／次へ・4ステップ表示）を作る。
+// 各ページで window.WS_STEP を定義しておく：
+//   title     : 左に出す画面名
+//   flow      : { current: 1〜4 }（ステップ表示。ラベルは共通）
+//   prev/next : 戻る先・進む先の URL
+//   nextLabel : 「次へ ▶」の代わりの文字（任意）
+//   mapUrl    : 「ハザードマップ」ボタンで開く地図（任意）
+//   frameSave : iframe 内の保存関数名（例 'WS_flushSave'）。「次へ」「戻る」の前に呼んで、保存が終わってから移動する
+//   beforeNext: function（任意。Promise でもよい）。false を返すと移動しない
+//   beforeLeave: function（任意）。「次へ」「戻る」の前に呼ぶ（入力の保存など）
+//   editNext  : 確認画面から「直す」で開いたとき（URL に ?edit=1）の「修正完了」の行き先
+//   prevLabel : 「◀ 戻る」の代わりの文字（任意。例：コラージュでは「◀ マーブリングを直す」）
+//   returnNotice: { param, badge, html }（任意）。URL に param（例 'from=collage'）がついて開いたときだけ、
+//               ヘッダーに badge、ヘッダーの下に html の案内を出す
+// ※10/18 版にあった「作品を保存しましたか？」の確認バナーは使わない（自動保存にしたため）
 (function () {
-  // 各ページで window.WS_STEP を定義しておく
-  var S = window.WS_STEP || { index: 0, total: 1, title: '', next: null };
-  
-  // ★★★ 新規追加：体験ページ表示制御 ★★★
-  // showHeader が false の場合はヘッダー自体を表示しない（ミッション/導入ページ用）
-  S.showHeader = S.showHeader !== false; // デフォルトは true（下位互換性維持）
-  
-  // ★★★ 新規追加：体験フロー情報 ★★★
-  // 体験ページで使用する進捗表示用の設定
-  S.flow = S.flow || null; // { current: 2, total: 4, labels: ['ハザードマップ', 'マーブリング', ...] }
-  
-  // 既存オプションのデフォルト
-  S.hideBack  = S.hideBack === true;
-  S.nextLabel = (typeof S.nextLabel === 'string' && S.nextLabel.trim()) ? S.nextLabel : null;
+  var S = window.WS_STEP || {};
+  // 行き先は、このページ（外側）を基準にした完全なアドレスにしておく。
+  // Safari は、iframe の中の保存が終わったあとに location.href = '../../…' とすると、
+  // iframe の場所を基準に読んでしまい、行き先がずれる（404 になる）ため。
+  function abs(u) { try { return u ? new URL(u, location.href).href : u; } catch (e) { return u; } }
+  S.prev = abs(S.prev); S.next = abs(S.next); S.editNext = abs(S.editNext);
+  // 確認画面の「直す」から開いたとき：「修正完了」だけを出し、保存して確認画面へもどる
+  var EDIT = /[?&]edit=1(&|$)/.test(location.search) && !!S.editNext;
+  if (EDIT) { S.prev = null; S.next = S.editNext; S.nextLabel = '✓ 修正完了'; }
+  var LABELS = ['ハザードマップ', 'マーブリング', 'コラージュ', 'メッセージ'];
 
-  // ★★★ タイマー機能は完全削除 ★★★
-  // （要件：タイマーは不要のため、関連コードを削除）
-
-  // ★★★ showHeader が false の場合はここで終了（ヘッダーを生成しない） ★★★
-  if (!S.showHeader) {
-    console.log('[nav.js] showHeader=false のためヘッダーを非表示');
-    return; // ヘッダーを作らず終了
-  }
-
-  // --- ヘッダー生成 ---
   var header = document.createElement('header');
   header.className = 'ws-header';
-  
-  // ボタンHTML準備
-  var backBtnHtml = S.hideBack ? '' : '<button class="btn" id="backBtn">◀ 前のセクションに戻る</button>';
-  var nextText    = S.nextLabel ? S.nextLabel : '次のセクションへ ▶';
-  var nextBtnHtml = S.next ? ('<button class="btn accent" id="nextBtn">' + nextText + '</button>') : '';
-  // ★ 追加：地図ボタン（mapUrl があるページだけ表示）
-var mapBtnHtml = S.mapUrl
-  ? '<button class="btn" id="mapBtn">🗺 地図</button>'
-  : '';
 
-  // ★★★ 体験ページ用：ステップインジケーターHTML生成 ★★★
   var stepperHtml = '';
-  if (S.flow && S.flow.total > 0) {
-    var dots = [];
-    for (var i = 1; i <= S.flow.total; i++) {
-      var isCurrent = i === S.flow.current;
-      var isDone = i < S.flow.current;
-      var label = S.flow.labels && S.flow.labels[i-1] ? S.flow.labels[i-1] : ('体験' + i);
-
-      var cls = 'ws-stepper__item' + (isDone ? ' done' : '') + (isCurrent ? ' current' : '') + (!isDone && !isCurrent ? ' todo' : '');
-      var mark = isDone ? '✓' : (isCurrent ? String(i) : String(i));
-
-      dots.push(
-        '<div class="' + cls + '" title="' + label + '" aria-current="' + (isCurrent ? 'step' : 'false') + '">' +
-          '<div class="ws-stepper__dot">' + mark + '</div>' +
-          '<div class="ws-stepper__label">' + label + '</div>' +
-        '</div>'
-      );
-    }
-    stepperHtml = '<div class="ws-stepper" role="list">' + dots.join('') + '</div>';
+  if (S.flow && S.flow.current) {
+    stepperHtml = '<div class="ws-stepper" role="list">' + LABELS.map(function (label, i) {
+      var n = i + 1, cur = n === S.flow.current, done = n < S.flow.current;
+      var cls = 'ws-stepper__item' + (done ? ' done' : '') + (cur ? ' current' : '') + (!done && !cur ? ' todo' : '');
+      return '<div class="' + cls + '" role="listitem" aria-current="' + (cur ? 'step' : 'false') + '">' +
+               '<div class="ws-stepper__dot">' + (done ? '✓' : n) + '</div>' +
+               '<div class="ws-stepper__label">' + label + '</div>' +
+             '</div>';
+    }).join('') + '</div>';
   }
 
-  // ★★★ ヘッダー構造（体験ページ版） ★★★
-  // 左：現在の体験名（タイトル）
-  // 中央：ステップインジケーター
-  // 右：戻る・次へボタンのみ（説明・地図・ワークシートボタンは表示しない）
+  // 別の画面から「直す」ためにもどってきたとき（例：コラージュ →「マーブリングを直す」）
+  var RN = S.returnNotice;
+  var RETURNED = !EDIT && RN && RN.param && new RegExp('[?&]' + RN.param.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(&|$)').test(location.search);
+
   header.innerHTML =
-    '<div class="left">' + (S.title || '') + '</div>' +
+    '<div class="left">' + (EDIT ? '<span class="ws-edit-badge">✏️ 修正中</span>' : '') +
+      (RETURNED && RN.badge ? '<span class="ws-edit-badge">' + RN.badge + '</span>' : '') + (S.title || '') + '</div>' +
     '<div class="center">' + stepperHtml + '</div>' +
     '<div class="right">' +
-      mapBtnHtml +
-      backBtnHtml +
-      nextBtnHtml +
+      (S.mapUrl ? '<button class="btn" id="mapBtn" type="button">ハザードマップ</button>' : '') +
+      (S.prev ? '<button class="btn" id="backBtn" type="button">' + (S.prevLabel || '◀ 戻る') + '</button>' : '') +
+      (S.next ? '<button class="btn accent" id="nextBtn" type="button">' + (S.nextLabel || '次へ ▶') + '</button>' : '') +
     '</div>';
-
   document.body.prepend(header);
 
-  // ★★★ 説明オーバーレイ（Missionポップアップ）は完全削除 ★★★
-  // （要件：Missionポップアップは不要のため削除）
-
-  // ★★★ お知らせ機能は維持（必要に応じて） ★★★
-  if (S.notice) {
-    var onceOkay = !(S.notice.onceKey && localStorage.getItem(S.notice.onceKey));
-    var needBtn  = S.notice.showButton !== false;
-    var autoOpen = S.notice.autoOpen !== false && onceOkay;
-
-    if (needBtn) {
-      var right = header.querySelector('.right');
-      var nbtn = document.createElement('button');
-      nbtn.className = 'btn';
-      nbtn.id = 'noticeBtn';
-      nbtn.textContent = '🔔 お知らせ';
-      right.insertBefore(nbtn, right.firstChild);
-    }
-
-    var nlay = document.createElement('div');
-    nlay.className = 'help-overlay';
-    nlay.innerHTML =
-      '<div class="help-card">' +
-        '<h2>' + (S.notice.title || 'お知らせ') + '</h2>' +
-        '<div class="content">' + (S.notice.message || '') + '</div>' +
-        '<div class="actions" id="noticeActions"></div>' +
-      '</div>';
-    document.body.appendChild(nlay);
-
-    function openNotice(){
-      nlay.style.display = 'grid';
-      if (S.notice.onceKey) localStorage.setItem(S.notice.onceKey, 'shown');
-    }
-    function closeNotice(){ nlay.style.display = 'none'; }
-
-    var actWrap = nlay.querySelector('#noticeActions');
-    var acts = S.notice.actions || [{ label:'閉じる', type:'close' }];
-    acts.forEach(function(a){
-      var b = document.createElement('button');
-      b.className = 'btn' + (a.accent ? ' accent' : '');
-      b.textContent = a.label || 'OK';
-      b.addEventListener('click', function(){
-        if (a.type === 'close') { closeNotice(); return; }
-        if (a.type === 'next')  { var nb = document.getElementById('nextBtn'); if (nb) nb.click(); closeNotice(); return; }
-        if (a.href) { location.href = a.href; return; }
-        closeNotice();
-      });
-      actWrap.appendChild(b);
+  if (RETURNED && RN.html) {
+    var note = document.createElement('div');
+    note.className = 'ws-return-notice';
+    note.setAttribute('role', 'status');
+    // 右はしの「×」で案内を消せる（制作のじゃまにならないように）。案内の文字の部分はタップを下の絵に通す
+    note.innerHTML = '<span class="ws-return-notice__text">' + RN.html + '</span>' +
+      '<button type="button" class="ws-return-notice__close" aria-label="案内を閉じる">×</button>';
+    note.querySelector('.ws-return-notice__close').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      note.remove();
+      window.removeEventListener('resize', place);
     });
-
-    var nbtnEl = document.getElementById('noticeBtn');
-    if (nbtnEl) nbtnEl.addEventListener('click', openNotice);
-    if (autoOpen) openNotice();
+    header.insertAdjacentElement('afterend', note);
+    var place = function () { note.style.top = (header.getBoundingClientRect().bottom + 8) + 'px'; };
+    place();
+    window.addEventListener('resize', place);
   }
 
-  // ★★★ 地図・ワークシートパネルは維持（体験ページでは使わないが、他ページ用に残す） ★★★
+  // --- ハザードマップのパネル（マーブリング・コラージュ中に見返す用） ---
   if (S.mapUrl) {
-    var mapPanel = document.createElement('aside');
-    mapPanel.className = 'panel';
-    mapPanel.id = 'mapPanel';
-    mapPanel.innerHTML =
-      '<header><div>ハザードマップ</div><button id="mapClose" class="btn">×</button></header>' +
-      '<div class="body"><iframe src="' + S.mapUrl + '" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe></div>';
-    document.body.appendChild(mapPanel);
-    var mapBtn = document.getElementById('mapBtn');
-    if (mapBtn) mapBtn.addEventListener('click', function(){ mapPanel.classList.add('open'); });
-    var mapClose = document.getElementById('mapClose');
-    if (mapClose) mapClose.addEventListener('click', function(){ mapPanel.classList.remove('open'); });
+    var panel = document.createElement('aside');
+    panel.className = 'panel';
+    panel.id = 'mapPanel';
+    var loaded = false;
+    panel.innerHTML =
+      '<header><div>ハザードマップ</div><button id="mapClose" class="btn" type="button">✕ 閉じる</button></header>' +
+      '<div class="body"></div>';
+    document.body.appendChild(panel);
+    document.getElementById('mapBtn').addEventListener('click', function () {
+      // 地図は開いたときに初めて読む（制作の画面を重くしないため）
+      if (!loaded) {
+        loaded = true;
+        var fr = document.createElement('iframe');
+        fr.src = S.mapUrl;
+        fr.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+        panel.querySelector('.body').appendChild(fr);
+      }
+      panel.classList.add('open');
+    });
+    document.getElementById('mapClose').addEventListener('click', function () { panel.classList.remove('open'); });
   }
 
-  if (S.surveyUrl) {
-    var sheet = document.createElement('aside');
-    sheet.className = 'panel';
-    sheet.id = 'sheetPanel';
-    sheet.innerHTML =
-      '<header><div>ワークシート</div><button id="sheetClose" class="btn">×</button></header>' +
-      '<div class="body"><iframe src="' + S.surveyUrl + '" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe></div>' +
-      '<div class="footer" style="display:flex;gap:8px;align-items:center;">' +
-        (S.surveyHint ? '<div style="font-size:.9rem;opacity:.8;">' + S.surveyHint + '</div>' : '') +
-        '<span style="flex:1"></span>' +
-      '</div>';
-    document.body.appendChild(sheet);
-
-    var sheetBtn = document.getElementById('sheetBtn');
-    if (sheetBtn) sheetBtn.addEventListener('click', function(){ sheet.classList.add('open'); });
-    var sheetClose = document.getElementById('sheetClose');
-    if (sheetClose) sheetClose.addEventListener('click', function(){ sheet.classList.remove('open'); });
+  // --- iframe 内の作品を保存してから移動する ---
+  function saveFrame() {
+    if (!S.frameSave) return Promise.resolve();
+    var fr = document.querySelector('iframe[data-ws-work]') || document.querySelector('main iframe');
+    try {
+      var fn = fr && fr.contentWindow && fr.contentWindow[S.frameSave];
+      if (typeof fn === 'function') {
+        // 保存が終わらなくても 4 秒で先へ進む（固まらないように）
+        return Promise.race([Promise.resolve(fn()), new Promise(function (r) { setTimeout(r, 4000); })]);
+      }
+    } catch (e) { console.warn('[nav.js] 保存に失敗', e); }
+    return Promise.resolve();
   }
 
-  // --- 次へボタン（マーブリング・コラージュページで保存確認バナー付き） ---
-  document.addEventListener('click', function (ev) {
-    var nextBtn = ev.target.closest('#nextBtn');
-    if (!nextBtn) return;
-
-    var currentPath = location.pathname || '';
-    var isMarblingPage = currentPath.includes('/marbling/');
-    var isCollagePage  = currentPath.includes('/collage/');
-    var showBanner = isMarblingPage || isCollagePage;
-
-    // 該当ページ以外 → 通常遷移
-    if (!showBanner) {
-      if (S.next) location.href = S.next;
-      return;
-    }
-
-    // 該当ページ：保存確認バナーを表示
-    ev.preventDefault();
-    ev.stopPropagation();
-
-    if (document.getElementById('save-confirm-banner')) return;
-
-    var banner = document.createElement('div');
-    banner.id = 'save-confirm-banner';
-    banner.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      background: #facc15;
-      color: #111;
-      font-weight: bold;
-      padding: 12px 16px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      z-index: 9999;
-    `;
-
-    banner.innerHTML = `
-      <span>⚠️ 作品を保存しましたか？</span>
-      <button id="confirmYes" style="padding:6px 12px;background:#16a34a;color:#fff;border:none;border-radius:6px;cursor:pointer;">はい</button>
-      <button id="confirmNo" style="padding:6px 12px;background:#fff;color:#111;border:1px solid #111;border-radius:6px;cursor:pointer;">いいえ</button>
-    `;
-
-    document.body.appendChild(banner);
-
-    document.getElementById('confirmYes').addEventListener('click', function() {
-      banner.remove();
-      if (S.next) location.href = S.next;
+  var busy = false;
+  function go(url, btn, isNext) {
+    if (busy || !url) return;
+    busy = true;
+    var label = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    Promise.resolve().then(function () {
+      if (typeof S.beforeLeave === 'function') return S.beforeLeave();
+    }).then(saveFrame).then(function () {
+      if (isNext && typeof S.beforeNext === 'function') return S.beforeNext();
+    }).then(function (ok) {
+      if (ok === false) throw new Error('cancel');
+      location.href = url;
+    }).catch(function () {
+      busy = false;
+      if (btn) { btn.disabled = false; btn.innerHTML = label; }
     });
+  }
 
-    document.getElementById('confirmNo').addEventListener('click', function() {
-      banner.remove();
-    });
-  });
-
-  // --- 戻るボタン ---
-  var backBtn = document.getElementById('backBtn');
-  if (backBtn) backBtn.addEventListener('click', function(){
-    if (S.prev) {
-      location.href = S.prev;
-      return;
-    }
-    if (document.referrer) {
-      history.back();
-      return;
-    }
-    var here = location.pathname.replace(/\/+$/,'');
-    location.href = here.substring(0, here.lastIndexOf('/')) || '/';
-  });
-
-  // --- キーボードショートカット ---
   var nextBtn = document.getElementById('nextBtn');
-  window.addEventListener('keydown', function(ev){
-    if (ev.key === 'ArrowLeft' && backBtn) { backBtn.click(); }
-    if (ev.key === 'ArrowRight' && nextBtn) { nextBtn.click(); }
-  });
-
+  var backBtn = document.getElementById('backBtn');
+  if (nextBtn) nextBtn.addEventListener('click', function () { go(S.next, nextBtn, true); });
+  if (backBtn) backBtn.addEventListener('click', function () { go(S.prev, backBtn, false); });
+  window.WS_NAV = { go: function (url) { go(abs(url), null, false); } };
 })();
