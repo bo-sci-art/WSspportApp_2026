@@ -1,7 +1,7 @@
 // tour.js - Updated for center positioning
 import { GUIDE } from "./tour-config.js";
 
-const LS = { done: id => `tour.${id}.done` };
+const LS = { done: id => `bosai_tour.${id}.done` };
 
 class Tour {
   constructor() {
@@ -229,13 +229,13 @@ class Tour {
     this.pop = document.createElement("div");
     this.pop.className = "tour-popover";
     this.pop.innerHTML = `
-      <button class="tour-popover__skip" data-act="skip" aria-label="終了">終了</button>
+      <button class="tour-popover__skip" data-act="skip" aria-label="終了">終<ruby>了<rt>りょう</rt></ruby></button>
       
       <div class="tour-popover__title"></div>
       <div class="tour-popover__body"></div>
       
       <div class="tour-popover__actions">
-        <button data-act="prev">戻る</button>
+        <button data-act="prev"><ruby>戻<rt>もど</rt></ruby>る</button>
         <div class="tour-popover__indicator" aria-live="polite"></div>
         <button data-act="next">次へ</button>
       </div>
@@ -264,8 +264,8 @@ class Tour {
 
   showPopover(content, { showSkip, onNext, onSkip }) {
     // コンテンツ設定
-    this.pop.querySelector(".tour-popover__title").textContent = content?.title || "";
-    this.pop.querySelector(".tour-popover__body").textContent = content?.body || "";
+    this.pop.querySelector(".tour-popover__title").innerHTML = content?.title || "";
+    this.pop.querySelector(".tour-popover__body").innerHTML = content?.body || "";
 
     const btnPrev = this.pop.querySelector('button[data-act="prev"]');
     const btnNext = this.pop.querySelector('button[data-act="next"]');
@@ -306,7 +306,7 @@ class Tour {
     this.pop.style.bottom = ""; // 下固定を解除
     
     // 表示クラスを追加（アニメーション用）
-    this.pop.style.display = "flex";   // 縦方向レイアウト（tour-styles.css で flex-direction: column）
+    this.pop.style.display = "block";
     // 次のフレームでis-openを追加してアニメーション発火
     requestAnimationFrame(() => {
       this.pop.classList.add("is-open");
@@ -470,7 +470,7 @@ const TourInstance = new Tour();
 export { TourInstance };
 window.Tour = TourInstance;
 
-// 自動起動（必要に応じて）
-window.addEventListener("DOMContentLoaded", () => {
-  setTimeout(() => window.Tour.start("intro"), 300);
-});
+// 自動起動は無効化（ページを開いたときにチュートリアルのポップアップを出さない）
+// window.addEventListener("DOMContentLoaded", () => {
+//   setTimeout(() => window.Tour.start("intro"), 300);
+// });

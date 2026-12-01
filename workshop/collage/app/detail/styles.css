@@ -302,8 +302,14 @@ main { overflow: hidden; }
 
 #stage {
   display: block;
+  /* キャンバスの内部の大きさ（width/height 属性）がレイアウトに影響しないように、枠いっぱいに重ねる。
+     ふつうに置くと、縦向きのときの大きな内部の大きさのまま横向きにすると枠が広がり、タップ位置がずれていた */
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  max-width: none;
+  max-height: none;
   touch-action: none;           /* 念のため canvas 本体にも */
 }
 
@@ -440,3 +446,38 @@ main { overflow: hidden; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 5px; }
 /* 透明度スライダーを他の部品と同じ幅・位置に */
 #alpha { display: block; width: 100%; margin: 0; }
+
+/* ===== 箕輪小版（子ども向け）調整 ===== */
+body { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+/* ふりがなが漢字より長くても、漢字の間をあけない（ふりがなを左右にはみ出させる） */
+/* ふりがな：Safari は rt の position を無視するため、position を使わずに漢字の上にのせる。
+   漢字はベースラインでまわりの文字とそろえる（フォントに関係なく一直線にならぶ。Safari・Chrome で同じ見え方）。
+   rt は幅0・高さ0 で漢字のうしろに置き、margin-left:-50%（＝漢字の幅の半分）で漢字のまん中の上にもどす */
+ruby { display: inline-flex; flex-direction: row; align-items: baseline; line-height: 1; vertical-align: baseline; text-indent: 0; }
+ruby rt { align-self: flex-start; display: flex; justify-content: center; align-items: flex-end; width: 0; height: 0; margin-left: -50%; font-size: .55em; line-height: 1; white-space: nowrap; letter-spacing: 0; text-align: center; transform: translateY(-.15em); pointer-events: none; }
+.kid-label { font-size: 17px !important; font-weight: 700; color: #1f2937 !important; margin-bottom: 10px !important; line-height: 1.9; }
+.thumbs { --cell: 72px; height: calc(3 * var(--cell) + 2 * var(--gap) + 16px); }
+.kid-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kid-btn { min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 12px; border: 2px solid #d1d5db; background: #fff; color: #1f2937; line-height: 1.5; padding: 6px 8px; }
+.kid-btn:active { transform: translateY(1px); }
+.kid-btn.danger { border-color: #f87171; color: #b91c1c; background: #fef2f2; }
+.kid-btn.warning { border-color: #fb923c; color: #9a3412; background: #fff7ed; }
+.kid-btn:disabled { opacity: .45; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatches .swatch { width: 44px !important; height: 44px !important; border-radius: 50% !important; border: 2px solid #9ca3af; }
+.kid-note { font-size: 15px; color: #166534; background: #f0fdf4; border-radius: 10px; padding: 8px 10px; line-height: 1.9; margin: 4px 0 0; }
+@media (orientation: portrait) {
+  .thumbs { --cell: 64px; height: calc(2 * var(--cell) + 1 * var(--gap) + 16px); }
+}
+/* 箕輪小版：スタンプの濃さのレバー（左＝うすく、右＝こく） */
+.alpha-slider { display: flex; align-items: center; gap: 10px; }
+.alpha-slider .alpha-end { flex: none; font-size: 15px; font-weight: 800; color: #4b5563; }
+.alpha-slider .alpha-end:first-child { opacity: .55; }
+.alpha-slider #alpha { flex: 1; height: 36px; accent-color: #4f8b80; cursor: pointer; }
+.alpha-slider #alpha::-webkit-slider-thumb { width: 28px; height: 28px; }
+.alpha-hint { margin: 2px 0 0; font-size: 14px; color: #6b7280; line-height: 1.9; }
+
+/* 大人版：パレットの切り替え（マーブリングと共通。bosai_paletteName） */
+#colorRow #palette-select { margin-bottom: 10px; height: 44px; font-size: 15px; }
+.kid-label { line-height: 1.5; }
+.alpha-hint { line-height: 1.6; }

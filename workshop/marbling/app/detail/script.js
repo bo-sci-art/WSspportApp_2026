@@ -172,7 +172,7 @@ function setupDomControls() {
 
   // === Eraser toggle state ===
   let eraserOn = false;
-  let lastNonEraserHex = localStorage.getItem('lastColorHex') || '#FF3B30'; // 初期の戻り色
+  let lastNonEraserHex = localStorage.getItem('bosai_lastColorHex') || '#FF3B30'; // 初期の戻り色
 
   function updateModeButtons() {
     const paintActive = !!config.PAUSED; // PAUSED=true => 塗るモード
@@ -198,6 +198,12 @@ function setupDomControls() {
   function setMode(paintMode) {
     const prev = config.PAUSED;
     config.PAUSED = !!paintMode;
+    // 「色を塗る」側に切り替えた瞬間に、流れをその場で完全に停止させる。
+    // （流速場を残したままにすると、次に「色を動かす」を押した瞬間に
+    //   さっきの勢いで絵が勝手に動き出してしまうため）
+    if (config.PAUSED && typeof stopFluidMotion === 'function') {
+      stopFluidMotion();
+    }
     updateModeButtons();
     if (prev !== config.PAUSED) {
       document.dispatchEvent(new CustomEvent(config.PAUSED ? 'fluid:pause' : 'fluid:play'));
@@ -205,6 +211,10 @@ function setupDomControls() {
   }
   if (btnPaint) btnPaint.addEventListener('click', () => setMode(true));
   if (btnFluid) btnFluid.addEventListener('click', () => setMode(false));
+
+  // --- 「絵の具を止める」ボタン：動いている絵の具を止める ---
+  const btnStop = document.getElementById('ctrl-mode-stop');
+  if (btnStop) btnStop.addEventListener('click', () => setMode(true));
   if (btnEraser) {
   btnEraser.addEventListener('click', () => {
     if (!foreColorInput) return;
@@ -254,7 +264,7 @@ function setupDomControls() {
     }
 
     // lastColorHex も戻り色で更新しておく（次回の“戻り先”にもなる）
-    localStorage.setItem('lastColorHex', backHex);
+    localStorage.setItem('bosai_lastColorHex', backHex);
 
     eraserOn = false;
     document.dispatchEvent(new CustomEvent('color:change'));
@@ -306,7 +316,7 @@ function setupDomControls() {
       const parsed = hexToRgb(foreColorInput.value);
       if (parsed) {
         config.FORE_COLOR = parsed;
-        localStorage.setItem('lastColorHex', foreColorInput.value);
+        localStorage.setItem('bosai_lastColorHex', foreColorInput.value);
         if (PALETTES[paletteName].includes(foreColorInput.value)) {
           updateSwatchActive(foreColorInput.value);
         } else {
@@ -322,22 +332,23 @@ function setupDomControls() {
 
   // --- パレット（既存DOMを使う） ---
   const PALETTES = {
-    Basic: ['#FF3B30','#FF9500','#FFCC00','#34C759','#007AFF','#5856D6','#FF2D55'],
+    // 箕輪小版：コラージュと同じ色・同じ並び（水色を追加、ピンク（薔薇色）→赤→オレンジの順）
+    Basic: ['#FF2D55','#FF3B30','#FF9500','#FFCC00','#34C759','#5AC8FA','#007AFF','#5856D6'],
     Pastel: ['#FFD1DC','#B5EAD7','#C7CEEA','#FFDAC1','#E2F0CB','#B5B9FF','#FFB7B2','#FF9CEE','#B28DFF'],
     Warm:   ['#FF3B30','#FF9500','#FFCC00','#FFB7B2','#FFD1DC','#FF9CEE','#FFDAC1','#FF2D55','#FF5E3A'],
     Cool:   ['#007AFF','#34C759','#5856D6','#B5EAD7','#B5B9FF','#C7CEEA','#E2F0CB','#A0CED9','#5AC8FA']
   };
   const COLOR_NAMES = {
-    '#000000':'黒','#ffffff':'白','#FF3B30':'赤','#FF9500':'オレンジ','#FFCC00':'黄','#34C759':'緑','#007AFF':'青','#5856D6':'紫','#FF2D55':'ピンク',
+    '#000000':'黒','#ffffff':'白','#FF3B30':'赤','#FF9500':'オレンジ','#FFCC00':'黄','#34C759':'緑','#007AFF':'青','#5856D6':'紫','#FF2D55':'薔薇色',
     '#FFD1DC':'パステルピンク','#B5EAD7':'パステルグリーン','#C7CEEA':'パステルブルー','#FFDAC1':'パステルオレンジ','#E2F0CB':'パステルイエロー','#B5B9FF':'パステルパープル','#FFB7B2':'パステルレッド','#FF9CEE':'パステルライトピンク','#B28DFF':'パステルバイオレット',
-    '#FF5E3A':'ライトオレンジ','#A0CED9':'ライトブルー','#5AC8FA':'ライトシアン'
+    '#FF5E3A':'ライトオレンジ','#A0CED9':'ライトブルー','#5AC8FA':'水色'
   };
 
   const paletteSelect = document.getElementById('palette-select');
   const swatchesList  = document.getElementById('swatches');
 
-  let paletteName  = localStorage.getItem('paletteName')  || 'Basic';
-  let lastColorHex = localStorage.getItem('lastColorHex') || null;
+  let paletteName  = (function () { try { var v = localStorage.getItem('bosai_paletteName'); return PALETTES[v] ? v : 'Basic'; } catch (e) { return 'Basic'; } })(); // 大人版：パレットを切り替えられる（コラージュと共通）
+  let lastColorHex = localStorage.getItem('bosai_lastColorHex') || null;
 
   if (paletteSelect) paletteSelect.value = paletteName;
 
@@ -361,7 +372,7 @@ function setupDomControls() {
         const rgb = hexToRgb(hex);
         if (rgb) {
           config.FORE_COLOR = rgb;
-          localStorage.setItem('lastColorHex', hex);
+          localStorage.setItem('bosai_lastColorHex', hex);
           updateSwatchActive(hex);
           document.dispatchEvent(new CustomEvent('color:change'));
         }
@@ -392,7 +403,7 @@ function setupDomControls() {
   if (paletteSelect) {
     paletteSelect.addEventListener('change', () => {
       paletteName = paletteSelect.value;
-      localStorage.setItem('paletteName', paletteName);
+      localStorage.setItem('bosai_paletteName', paletteName);
       let currentHex = foreColorInput ? foreColorInput.value : null;
       if (!currentHex || !PALETTES[paletteName].includes(currentHex)) {
         currentHex = PALETTES[paletteName][0];
@@ -440,10 +451,34 @@ function setupDomControls() {
   const saveBtn = document.getElementById('ctrl-save');
   if (saveBtn) {
     saveBtn.addEventListener('click', () => {
-      captureScreenshot();
+      captureScreenshot().then(() => showSavedToast());
       document.dispatchEvent(new CustomEvent('export:click'));
     });
   }
+
+  // --- やり直し（キャンバスを白紙に戻す）---
+  const resetBtn     = document.getElementById('ctrl-reset');
+  const resetModal   = document.getElementById('reset-modal');
+  const resetConfirm = document.getElementById('reset-confirm');
+  const resetCancel  = document.getElementById('reset-cancel');
+
+  function openResetModal()  { if (resetModal) resetModal.hidden = false; }
+  function closeResetModal() { if (resetModal) resetModal.hidden = true; }
+
+  if (resetBtn)    resetBtn.addEventListener('click', openResetModal);
+  if (resetCancel) resetCancel.addEventListener('click', closeResetModal);
+  // 背景（オーバーレイ）クリックで閉じる
+  if (resetModal)  resetModal.addEventListener('click', (e) => {
+    if (e.target === resetModal) closeResetModal();
+  });
+  if (resetConfirm) resetConfirm.addEventListener('click', async () => {
+    if (typeof clearCanvas === 'function') clearCanvas();
+    // 保存済みの下地データも消して、リロードしても白いままにする
+    try {
+      if (typeof idbDelete === 'function') await idbDelete(KEY_LATEST_MARBLING);
+    } catch (e) { /* 失敗しても続行 */ }
+    closeResetModal();
+  });
 }
 
 function getWebGLContext (canvas) {
@@ -554,36 +589,19 @@ async function captureScreenshot () {
 
   let captureCanvas = textureToCanvas(texture, target.width, target.height);
 
-  // ▼ ここから「ダウンロード」→「一時保存」に変更
   const datauri = captureCanvas.toDataURL("image/png");
   const blob = await (await fetch(datauri)).blob();
 
-  // ブラウザ標準の alert だと「bo-sci-art.github.io の内容」と出るため、画面内のメッセージで通知する
-  try {
-    await idbSet(KEY_LATEST_MARBLING, blob);
-    showToast("マーブリング作品を保存しました。コラージュ制作の背景画になります。");
-  } catch (e) {
-    console.error("保存に失敗", e);
-    showToast("保存できませんでした。もう一度「作品の保存」を押してください。", true);
-  }
-}
+  // コラージュ用に一時保存（従来の挙動を維持）
+  await idbSet(KEY_LATEST_MARBLING, blob);
 
-// 画面内メッセージ（トースト）
-function showToast (message, isError) {
-  let el = document.getElementById("save-toast");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "save-toast";
-    el.className = "save-toast";
-    el.setAttribute("role", "status");
-    el.setAttribute("aria-live", "polite");
-    document.body.appendChild(el);
-  }
-  el.textContent = message;
-  el.classList.toggle("is-error", !!isError);
-  el.classList.add("is-show");
-  clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove("is-show"), 3500);
+  // 箕輪小版：iPad へのダウンロードはしない（完成作品を最後に1回だけ保存する）
+  window.__marblingDirty = false;
+  return;
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const filename = `marbling_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
+  downloadURI(filename, datauri);
 }
 
 function framebufferToTexture (target) {
@@ -930,30 +948,35 @@ const splatCMYShader = compileShader(gl.FRAGMENT_SHADER, `
         // vec3 c = vec3(1.0) - cCMY;
         // gl_FragColor = vec4(c, cA);
 
-        float splatA = (length(p) <= radius*20.) ? 1.0 : 0.0; // 円、CMYK変換
-        vec3 splat = (splatA > 0.01) ? color : vec3(0.0);
-        float splatK = 1.0 - max(max(splat.r, splat.g), splat.b);
-        float splatInvK = 1.0 - splatK;
-        vec3 splatCMY = (splatInvK > 0.01) ? (vec3(1.0) - splat - vec3(splatK)) / splatInvK : vec3(1.0);
-        float baseA = texture2D(uTarget, vUv).a;
-        vec3 base = texture2D(uTarget, vUv).rgb;
-        float baseK = 1.0 - max(max(base.r, base.g), base.b);
-        float baseInvK = 1.0 - baseK;
-        vec3 baseCMY = (baseInvK > 0.01) ? (vec3(1.0) - base - vec3(baseK)) / baseInvK : vec3(1.0);
-        vec3 cCMY;
-        float cK;
-        float cA;
-        if (baseA > 0.01 && splatA < 0.01) {
-            cCMY = baseCMY;
-            cK = baseK;
-            cA = baseA;
+        // === 修正（バグ：止めた後に色を塗ると、薄くなっていた色が濃く変化する） ===
+        //
+        // 【原因】
+        // blit() はテクスチャ全面を描き直すため、このシェーダは「ブラシの円の外」も
+        // 毎回書き換えていた。旧実装は円の外の画素を
+        //     RGB → CMYK に分解 →（1-CMY)*(1-K) で RGB に再合成
+        // という往復計算で書き戻していた。数式上は恒等変換だが、
+        //   ・dye テクスチャは half float(16bit) 保存
+        //   ・分解時に 1/(1-K) で割るため、K が大きい画素＝「薄い色」ほど誤差が拡大
+        // という二点により、実際にはわずかな誤差が乗る。
+        // 塗っている間このシェーダは 1 フレームに 1 回（＝毎秒約60回）走るので、
+        // 誤差が指数的に累積し、薄い部分だけが最大彩度まで持ち上がって
+        // 「薄かったところが急に濃くなる」ように見えていた。
+        // GPU の丸め方に依存するため、環境や塗る長さによって出たり出なかったりする。
+        //
+        // 【対策】
+        // ブラシの円の外は一切計算せず、元の値をそのまま通す（ビット単位で不変）。
+        // これで既に描かれている絵は絶対に変化しない。
+        // 円の中の結果は従来と同じ（＝ブラシ色でそのまま置き換え）。
+        // なお velocity への splat も同じシェーダを使っているため、
+        // 「塗ると流速場が全面 0〜1 に丸められて流れが壊れる」不具合も同時に解消される。
+        float splatA = (length(p) <= radius*20.) ? 1.0 : 0.0; // 円
+        vec4 base = texture2D(uTarget, vUv);
+
+        if (splatA < 0.5) {
+            gl_FragColor = base;   // 円の外：完全に元のまま
         } else {
-            cCMY = splatCMY;
-            cK = splatK;
-            cA = splatA;
+            gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0); // 円の中：ブラシ色で置き換え
         }
-        vec3 c = clamp((vec3(1.0) - cCMY) * vec3(1.0 - cK), 0.0, 1.0);
-        gl_FragColor = vec4(c, cA);
     }
 `);
 
@@ -1403,7 +1426,22 @@ async function restoreMarblingToDye() {
   if (!blob) return;
 
   // Blob -> ImageBitmap
-  const bitmap = await createImageBitmap(blob);
+  const bitmap0 = await createImageBitmap(blob);
+  // 箕輪小版：保存画像は「白い背景の上に絵の具を重ねた色」なので、絵の具の量に戻す
+  //   表示は  画素 = 絵の具 + (1 - 絵の具の最大値)  なので、 絵の具 = 画素 - 画素の最小値  で戻せる
+  //   あわせて上下を正しい向きにする（WebGL のテクスチャは下から上）
+  const cv = document.createElement("canvas");
+  cv.width = bitmap0.width; cv.height = bitmap0.height;
+  const cx = cv.getContext("2d");
+  cx.translate(0, cv.height); cx.scale(1, -1);
+  cx.drawImage(bitmap0, 0, 0);
+  const im = cx.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    d[i] -= mn; d[i + 1] -= mn; d[i + 2] -= mn; d[i + 3] = 255;
+  }
+  const bitmap = im;
+  bitmap0.close?.();
 
   // 1) 画像用の一時テクスチャを作る（RGBA8）
   const tex = gl.createTexture();
@@ -1412,6 +1450,7 @@ async function restoreMarblingToDye() {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
 
   // 2) そのテクスチャを dye に “コピー描画” する
@@ -1426,38 +1465,6 @@ async function restoreMarblingToDye() {
 
   // 3) 後片付け
   gl.deleteTexture(tex);
-  bitmap.close?.();
-}
-// ===== 追加：保存済みPNG(Blob)を WebGL の dye に復元する =====
-async function restoreMarblingToDye() {
-  const blob = await idbGet(KEY_LATEST_MARBLING);
-  if (!blob) return;
-
-  // Blob -> ImageBitmap
-  const bitmap = await createImageBitmap(blob);
-
-  // 1) 画像用の一時テクスチャを作る（RGBA8）
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-
-  // 2) そのテクスチャを dye に “コピー描画” する
-  //    copyShader はそのまま使える
-  copyProgram.bind();
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.uniform1i(copyProgram.uniforms.uTexture, 0);
-
-  blit(dye.write);
-  dye.swap();
-
-  // 3) 後片付け
-  gl.deleteTexture(tex);
-  bitmap.close?.();
 }
 
 
@@ -1619,6 +1626,84 @@ function drawColor (target, color) {
     blit(target);
 }
 
+// 指定した DoubleFBO の read/write 両方のバッファを直接ゼロクリアする
+function clearDoubleFBO (target) {
+    if (!target) return;
+    // フレームバッファを直接 glClear（シェーダやBLEND状態に依存しない確実な方法）
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.read.fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.write.fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+// キャンバスを白紙（背景色のみ）に戻す：dye と velocity をゼロクリア
+function clearCanvas () {
+    if (typeof dye === 'undefined' || !dye) return;
+
+    // ★重要：
+    //  ・BLEND（アルファ合成）が有効なままだと 0 を書いても元の絵が残るため無効化。
+    //  ・dye/velocity は 2枚のバッファを交互に使う設計なので、片側だけ消すと
+    //    裏バッファに残った古い絵が、次に描いた瞬間に復活してしまう。
+    //    → read/write 両方のバッファを確実にクリアする。
+    gl.disable(gl.BLEND);
+    // α は 1.0 でクリアする。フレームバッファ生成直後（＝起動時）の状態と
+    // 同じにしておくため。0 でクリアすると「やり直しの後だけ挙動が変わる」
+    // という再現しづらい不具合の温床になる。
+    // 表示の透明度は dye の α ではなく max(r,g,b) で決まるので、
+    // α=1 でも見た目は白い紙のままで変わらない。
+    gl.clearColor(0.0, 0.0, 0.0, 1.0);
+
+    clearDoubleFBO(dye);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    // 流れ（速度・圧力）も合わせて止める。残っていると、やり直した直後に
+    // 新しく塗った色が勝手に流れ出してしまう。
+    stopFluidMotion();
+}
+
+// 絵はそのままに「流れ（動き）」だけを完全に止める。
+//   絵の具＝dye は触らず、流速場 velocity と、それを支える圧力場 pressure /
+//   divergence / curl をゼロクリアする。
+// これをしないと「動かす→止める→動かす」でひとつ前の勢いが残っていて、
+// ボタンを押した瞬間に絵が勝手に動き出してしまう。
+function stopFluidMotion () {
+    if (typeof gl === 'undefined' || !gl) return;
+    if (typeof velocity === 'undefined' || !velocity) return;
+
+    const blendWasEnabled = gl.isEnabled(gl.BLEND);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0.0, 0.0, 0.0, 1.0);
+
+    const clearOne = (fbo) => {
+        if (!fbo) return;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fbo);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+    };
+
+    // 表裏 2 枚のバッファを交互に使う設計なので、両方消さないと
+    // 次のフレームで裏に残った古い速度が復活してしまう。
+    clearDoubleFBO(velocity);
+    if (typeof pressure !== 'undefined' && pressure) clearDoubleFBO(pressure);
+    if (typeof divergence !== 'undefined') clearOne(divergence);
+    if (typeof curl !== 'undefined') clearOne(curl);
+
+    // ドラッグ途中の残りの移動量も破棄（離した瞬間の勢いを持ち越さない）
+    if (typeof pointers !== 'undefined' && pointers) {
+        pointers.forEach(p => {
+            p.moved = false;
+            p.deltaX = 0;
+            p.deltaY = 0;
+            p.prevTexcoordX = p.texcoordX;
+            p.prevTexcoordY = p.texcoordY;
+        });
+    }
+    if (typeof splatStack !== 'undefined' && splatStack) splatStack.length = 0;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (blendWasEnabled) gl.enable(gl.BLEND);
+}
+
 function drawCheckerboard (target) {
     checkerboardProgram.bind();
     gl.uniform1f(checkerboardProgram.uniforms.aspectRatio, canvas.width / canvas.height);
@@ -1692,6 +1777,19 @@ function multipleSplats (amount) {
 
 // インクの滴下と流体の操作を分離
 function splat (x, y, dx, dy, color) {
+    // ★重要：シミュレーション用のバッファへ描くときは必ず BLEND を切る。
+    //   render() が毎フレーム最後に BLEND を有効化（ONE, ONE_MINUS_SRC_ALPHA）したまま
+    //   終わるため、「色を塗る」モード（PAUSED=true → step() を通らない）では
+    //   BLEND が有効なまま splat が走ってしまう。
+    //   その状態だと dye への書き込みが
+    //       結果 = 書いた色 + 元の色 × (1 - 書いた色のα)
+    //   というアルファ合成になる。ブラシの外は「元の値をそのまま書き戻す」ので、
+    //   α が 1 なら結果は元どおりだが、α が小さい画素では元の色が二重に足され、
+    //   塗っている間ずっと（毎秒約60回）倍々に増えて一気に最大彩度まで濃くなる。
+    //   ＝「やり直し」後に、薄くなっていた部分だけが濃く変わるバグの原因。
+    //   （やり直し前は dye のαが全面 1 だったので発症しなかった＝出たり出なかったりした）
+    gl.disable(gl.BLEND);
+
     if (!config.PAUSED) {
         splatProgram.bind();
         gl.uniform1i(splatProgram.uniforms.uTarget, velocity.read.attach(0));
@@ -1745,6 +1843,7 @@ function pointFromMouseEvent(e) {
 
 
 canvas.addEventListener('mousedown', e => {
+    window.__marblingDirty = true;
     const { x: posX, y: posY } = pointFromMouseEvent(e);
     let pointer = pointers.find(p => p.id == -1);
     if (!pointer) pointer = new pointerPrototype();
@@ -1765,6 +1864,7 @@ window.addEventListener('mouseup', () => {
 
 canvas.addEventListener('touchstart', e => {
     e.preventDefault();
+    window.__marblingDirty = true;
     const touches = e.targetTouches;
     while (touches.length >= pointers.length) pointers.push(new pointerPrototype());
     for (let i = 0; i < touches.length; i++) {
@@ -1932,7 +2032,7 @@ function hashCode (s) {
 };
 
 // ===== IndexedDB: 画像(Blob)を保存/読み込みする共通ヘルパー =====
-const DB_NAME = "ws_art_db";
+const DB_NAME = "bosai_ws_art_db";
 const STORE_NAME = "images";
 const KEY_LATEST_MARBLING = "latest_marbling_base";
 
@@ -1950,23 +2050,51 @@ function openDB() {
   });
 }
 
+// Safari のプライベートモードは IndexedDB に Blob を保存できない（transaction が失敗する）。
+// そのときは data URL（文字）にして保存し直す。読むときは idbGet が Blob に戻す。
+function idbPutRaw(db, key, value) {
+  return new Promise((resolve, reject) => {
+    let tx;
+    try { tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).put(value, key); }
+    catch (e) { reject(e); return; }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("idb put failed"));
+    tx.onabort = () => reject(tx.error || new Error("idb put aborted"));
+  });
+}
+function blobToDataURL_(blob) {
+  return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
+}
 async function idbSet(key, value) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put(value, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  try { await idbPutRaw(db, key, value); }
+  catch (e) {
+    if (!(value instanceof Blob)) throw e;
+    console.warn("[idb] Blob を保存できないので data URL で保存します", e);
+    await idbPutRaw(db, key, await blobToDataURL_(value));
+  }
 }
 
 async function idbGet(key) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
+  const v = await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
     const req = tx.objectStore(STORE_NAME).get(key);
     req.onsuccess = () => resolve(req.result ?? null);
     req.onerror = () => reject(req.error);
+  });
+  // data URL で保存したもの（プライベートモード）は Blob に戻す
+  if (typeof v === "string" && v.startsWith("data:")) return await (await fetch(v)).blob();
+  return v;
+}
+
+async function idbDelete(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
   });
 }
 
@@ -1985,11 +2113,45 @@ if (saveBaseBtn && marbleCanvas) {
   });
 }
 
-window.addEventListener('DOMContentLoaded', async () => {
-  await restoreMarblingToDye();   // ← WebGLに復元
-});
+// 起動時／復帰時の下地の自動復元は無効化（リロードしても保存画像を復元しない）
+// window.addEventListener('DOMContentLoaded', async () => {
+//   await restoreMarblingToDye();   // ← WebGLに復元
+// });
+//
+// window.addEventListener('pageshow', async () => {
+//   await restoreMarblingToDye();   // ← 戻る復帰（bfcache含む）でも復元
+// });
 
-window.addEventListener('pageshow', async () => {
-  await restoreMarblingToDye();   // ← 戻る復帰（bfcache含む）でも復元
-});
 
+
+// =====================================================================
+// 箕輪小版：保存と復元
+//  - 「つぎへ」「もどる」を押すと、かいた絵があれば自動で保存（nav.js から WS_saveMarbling を呼ぶ）
+//  - 何もかいていなければ上書きしない（前の絵を消さない）
+//  - コラージュから戻ってきたときは、前に保存した絵を表示し、そこからかき直せる
+// =====================================================================
+window.__marblingDirty = false;
+window.WS_saveMarbling = async function () {
+  if (!window.__marblingDirty) return;
+  try { await captureScreenshot(); } catch (e) { console.error("マーブリングの保存に失敗", e); }
+};
+
+function showSavedToast () {
+  let t = document.getElementById("saved-toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "saved-toast";
+    t.setAttribute("role", "status");
+    t.style.cssText = "position:fixed;left:50%;top:20px;transform:translateX(-50%);background:#16a34a;color:#fff;font-weight:800;font-size:20px;padding:12px 28px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:9999;transition:opacity .3s";
+    document.body.appendChild(t);
+  }
+  t.innerHTML = "✓ 保存しました";
+  t.style.opacity = "1";
+  clearTimeout(showSavedToast._t);
+  showSavedToast._t = setTimeout(() => { t.style.opacity = "0"; }, 1600);
+}
+
+window.addEventListener("load", () => {
+  // 復元が終わったら WS_marblingRestored = true（テストで、前の絵が出てから確かめるため）
+  setTimeout(() => { restoreMarblingToDye().catch(e => console.warn("前の絵を復元できませんでした", e)).finally(() => { window.WS_marblingRestored = true; }); }, 300);
+});

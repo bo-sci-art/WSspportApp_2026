@@ -18,8 +18,41 @@ function resizeCanvasToCSS() {
 }
 
 resizeCanvasToCSS();
-window.addEventListener('resize', () => { resizeCanvasToCSS(); computeContain(); render(); });
-window.addEventListener('orientationchange', () => { resizeCanvasToCSS(); computeContain(); render(); });
+
+// キャンバスの見た目の大きさが変わったら、内部の大きさ（座標の計算）を合わせ直す。
+// window の resize だけでは、iframe の中のレイアウトだけが変わったとき・Safari のツールバーの出入り・
+// 戻るボタン（bfcache）で戻ったときなどに気づけず、タップした所とスタンプの位置がずれていた。
+// 合わせ直すときは、置いてあるスタンプも「絵の中の割合」で新しい大きさに移す（向きを変えてもスタンプが絵の同じ所に残る）。
+function syncCanvasSize() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;   // 見えていないとき（地図パネルの裏など）は何もしない
+  const d = Math.max(1, window.devicePixelRatio || 1);
+  if (Math.abs(r.width - cssW) < 0.5 && Math.abs(r.height - cssH) < 0.5 && d === dpr) return;
+  const oldFit = { ...fit };
+  resizeCanvasToCSS();
+  computeContain();
+  remapStamps(oldFit, fit);
+  render();
+}
+function remapStamps(of, nf) {
+  if (!of || !of.w || !of.h || (of.x === nf.x && of.y === nf.y && of.w === nf.w && of.h === nf.h)) return;
+  const k = nf.w / of.w;
+  const move = (s) => {
+    s.x = nf.x + (s.x - of.x) / of.w * nf.w;
+    s.y = nf.y + (s.y - of.y) / of.h * nf.h;
+    if (typeof s.scale === 'number') s.scale *= k;
+    if (typeof s.baseScale === 'number') s.baseScale *= k;
+  };
+  stamps.forEach(move);
+  history.stack.forEach(snap => snap.forEach(move));   // 「ひとつもどす」で前の位置にもどっても、ずれないように
+}
+window.addEventListener('resize', syncCanvasSize);
+window.addEventListener('orientationchange', () => { syncCanvasSize(); setTimeout(syncCanvasSize, 300); });   // iPad は向きが変わった直後の大きさがまだ古いことがある
+window.addEventListener('pageshow', syncCanvasSize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', syncCanvasSize);
+// ResizeObserver の中で大きさを変えると Safari が「ResizeObserver loop」のエラーを出すので、次の描画のときに合わせ直す
+let __syncRaf = 0;
+if (window.ResizeObserver) new ResizeObserver(() => { cancelAnimationFrame(__syncRaf); __syncRaf = requestAnimationFrame(syncCanvasSize); }).observe(canvas);
 
 // ステージ上のスクロール/ズーム/ダブルタップズームを止める
 if (stageWrap) {
@@ -147,7 +180,7 @@ if (clearAllBtn) {
     if (!stamps.length) return;
 
     // 誤操作防止（簡易確認ダイアログ）
-    const ok = confirm('本当に全部のスタンプを消しますか？');
+    const ok = confirm('置いたスタンプをすべて削除しますか？');
     if (!ok) return;
 
     stamps.length = 0;           // すべて削除（写真は残す）
@@ -160,7 +193,7 @@ if (clearAllBtn) {
 // ===== 作品画像を投稿ページ用にlocalStorageへ保存（自動投稿の下準備） =====
 function persistArtworkImage(quality, maxDim) {
   quality = quality || 0.85;
-  maxDim = maxDim || 1400;
+  maxDim = maxDim || 1000;   // 箕輪小版：送信画像は長辺1000px
   try {
     const prevSel = selectedIndex;
     selectedIndex = -1;
@@ -180,8 +213,8 @@ function persistArtworkImage(quality, maxDim) {
     octx.drawImage(canvas, 0, 0, srcW, srcH, 0, 0, outW, outH);
 
     const dataURL = off.toDataURL('image/jpeg', quality);
-    localStorage.setItem('artworkImage', dataURL);
-    localStorage.setItem('artworkImageExt', 'jpg');
+    localStorage.setItem('bosai_artworkImage', dataURL);
+    localStorage.setItem('bosai_artworkImageExt', 'jpg');
 
     selectedIndex = prevSel;
     render();
@@ -430,6 +463,7 @@ function render(){
 // 既存のすぐ上/下どこでもOK
 const ALPHA_MIN = 0.2;
 const ALPHA_MAX = 1.0;
+const KID_STAMP_ALPHA = 0.68; // 箕輪小版：大人版スライダーの初期値と同じ不透明度で固定
 
 
 // UI（あれば反映、無ければ安全にスキップ）
@@ -442,24 +476,26 @@ const colorPreview = document.getElementById('colorPreview');
 
 // --- パレット（マーブリングと同じ） ---
 const PALETTES = {
-  Basic: ['#FF3B30','#FF9500','#FFCC00','#34C759','#007AFF','#5856D6','#FF2D55'],
+  // 箕輪小版：マーブリングと同じ色・同じ並び（白・黒のあとに。水色を追加、ピンク（薔薇色）→赤→オレンジの順）
+  Basic: ['#FFFFFF','#000000','#FF2D55','#FF3B30','#FF9500','#FFCC00','#34C759','#5AC8FA','#007AFF','#5856D6'],
   Pastel: ['#FFD1DC','#B5EAD7','#C7CEEA','#FFDAC1','#E2F0CB','#B5B9FF','#FFB7B2','#FF9CEE','#B28DFF'],
   Warm:   ['#FF3B30','#FF9500','#FFCC00','#FFB7B2','#FFD1DC','#FF9CEE','#FFDAC1','#FF2D55','#FF5E3A'],
   Cool:   ['#007AFF','#34C759','#5856D6','#B5EAD7','#B5B9FF','#C7CEEA','#E2F0CB','#A0CED9','#5AC8FA']
 };
 
 const COLOR_NAMES = {
-  '#000000':'黒','#ffffff':'白','#FF3B30':'赤','#FF9500':'オレンジ','#FFCC00':'黄','#34C759':'緑','#007AFF':'青','#5856D6':'紫','#FF2D55':'ピンク',
+  '#FFFFFF':'白',
+  '#000000':'黒','#ffffff':'白','#FF3B30':'赤','#FF9500':'オレンジ','#FFCC00':'黄','#34C759':'緑','#007AFF':'青','#5856D6':'紫','#FF2D55':'薔薇色',
   '#FFD1DC':'パステルピンク','#B5EAD7':'パステルグリーン','#C7CEEA':'パステルブルー','#FFDAC1':'パステルオレンジ','#E2F0CB':'パステルイエロー','#B5B9FF':'パステルパープル','#FFB7B2':'パステルレッド','#FF9CEE':'パステルライトピンク','#B28DFF':'パステルバイオレット',
-  '#FF5E3A':'ライトオレンジ','#A0CED9':'ライトブルー','#5AC8FA':'ライトシアン'
+  '#FF5E3A':'ライトオレンジ','#A0CED9':'ライトブルー','#5AC8FA':'水色'
 };
 
 const paletteSelect = document.getElementById('palette-select');
 const swatchesEl = document.getElementById('swatches');
 
 // marblingと同じキー名で保存（ページ間で色を揃えたいならこれが楽）
-let paletteName  = localStorage.getItem('paletteName')  || 'Basic';
-let lastColorHex = localStorage.getItem('lastColorHex') || null;
+let paletteName  = (function () { try { var v = localStorage.getItem('bosai_paletteName'); return PALETTES[v] ? v : 'Basic'; } catch (e) { return 'Basic'; } })(); // 大人版：パレットを切り替えられる（マーブリングと共通）
+let lastColorHex = localStorage.getItem('bosai_lastColorHex') || null;
 
 if (paletteSelect) paletteSelect.value = paletteName;
 
@@ -490,7 +526,7 @@ function renderSwatches(palette, selectedHex) {
       if (!colorEl) return;
       colorEl.value = hex;
       updateColorUI(hex);
-      localStorage.setItem('lastColorHex', hex);
+      localStorage.setItem('bosai_lastColorHex', hex);
 
       // ★コラージュ反映：選択中スタンプがあれば色を更新して再描画
       if (selectedIndex >= 0) {
@@ -525,7 +561,7 @@ function updateSwatchActive(hex) {
 if (paletteSelect) {
   paletteSelect.addEventListener('change', () => {
     paletteName = paletteSelect.value;
-    localStorage.setItem('paletteName', paletteName);
+    localStorage.setItem('bosai_paletteName', paletteName);
 
     let currentHex = colorEl ? colorEl.value : null;
     if (!currentHex || !PALETTES[paletteName].includes(currentHex)) {
@@ -561,7 +597,7 @@ if (colorEl) {
   colorEl.addEventListener('input', () => {
     const hex = colorEl.value;
     updateColorUI(hex);
-    localStorage.setItem('lastColorHex', hex);
+    localStorage.setItem('bosai_lastColorHex', hex);
 
     // パレット内ならハイライト、外なら解除（マーブリングと同じ）
     if (PALETTES[paletteName].includes(hex)) updateSwatchActive(hex);
@@ -619,12 +655,9 @@ function selectIndex(i){
     stamps[i].selected = true;
     
   if (alphaEl){
-    // 透明度スライダーは「右ほど透明」＝ alpha を反転してつまみ位置に
-    const s = (ALPHA_MIN + ALPHA_MAX) - stamps[i].alpha; // スライダー値
-    alphaEl.value = String(s);
-    const t = (s - ALPHA_MIN) / (ALPHA_MAX - ALPHA_MIN); // 透明度(0..1)
-    if (alphaOut) alphaOut.textContent = Math.round(t * 100) + '%';
-  }    
+    // 箕輪小版：濃さのレバーは「左＝うすく、右＝こく」。選んだスタンプの濃さにつまみを合わせる
+    alphaEl.value = String(stamps[i].alpha);
+  }
 
   if (colorEl){
       colorEl.value = stamps[i].color || '#ffffff';
@@ -637,14 +670,10 @@ function selectIndex(i){
 // ======== スライダー（サイズ／不透明度）参照＆反映 ========
 if (alphaEl){
   alphaEl.addEventListener('input', () => {
-    // %表示は常に更新（未選択でも反映）
-    const s = Number(alphaEl.value);
-    const t = (s - ALPHA_MIN) / (ALPHA_MAX - ALPHA_MIN); // 透明度(0..1)
-    if (alphaOut) alphaOut.textContent = Math.round(t * 100) + '%';
-
-    // スタンプ選択中のみ描画alphaを更新
+    // 箕輪小版：つまみの値＝濃さ（不透明度）。選んでいるスタンプがあれば、その濃さを変える
+    // （選んでいないときは、つぎに置くスタンプの濃さになる）
     if (selectedIndex >= 0){
-      stamps[selectedIndex].alpha = (ALPHA_MIN + ALPHA_MAX) - s; // 1.2 - s
+      stamps[selectedIndex].alpha = Number(alphaEl.value);
       render();
     }
   });
@@ -742,9 +771,8 @@ function createStampAt(x, y) {
   const baseScale = defaultScaleForTex(currentStampTex);
   const multiplier = 1.0;
   const scale = baseScale * multiplier;
-  // 透明度スライダー値 s を alpha に反転
-  const sVal = alphaEl ? Number(alphaEl.value) : ALPHA_MAX; // 右端=1→透明度100%
-  const alpha = (ALPHA_MIN + ALPHA_MAX) - sVal;
+  // 箕輪小版：濃さのレバーの値をそのまま使う（左＝うすく 0.2 〜 右＝こく 1.0）
+  const alpha = alphaEl ? Number(alphaEl.value) : KID_STAMP_ALPHA;
   const stamp = {
     id: `${currentStampId || 'stamp'}-${Date.now()}`,
     tex: currentStampTex,
@@ -1133,7 +1161,7 @@ window.addEventListener('keydown', (ev) => {
 });
 
 // ===== IndexedDB: 画像(Blob)を保存/読み込みする共通ヘルパー =====
-const DB_NAME = "ws_art_db";
+const DB_NAME = "bosai_ws_art_db";
 const STORE_NAME = "images";
 const KEY_LATEST_MARBLING = "latest_marbling_base";
 
@@ -1151,24 +1179,42 @@ function openDB() {
   });
 }
 
+// Safari のプライベートモードは IndexedDB に Blob を保存できない（transaction が失敗する）。
+// そのときは data URL（文字）にして保存し直す。読むときは idbGet が Blob に戻す。
+function idbPutRaw(db, key, value) {
+  return new Promise((resolve, reject) => {
+    let tx;
+    try { tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).put(value, key); }
+    catch (e) { reject(e); return; }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("idb put failed"));
+    tx.onabort = () => reject(tx.error || new Error("idb put aborted"));
+  });
+}
+function blobToDataURL_(blob) {
+  return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
+}
 async function idbSet(key, value) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put(value, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  try { await idbPutRaw(db, key, value); }
+  catch (e) {
+    if (!(value instanceof Blob)) throw e;
+    console.warn("[idb] Blob を保存できないので data URL で保存します", e);
+    await idbPutRaw(db, key, await blobToDataURL_(value));
+  }
 }
 
 async function idbGet(key) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
+  const v = await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
     const req = tx.objectStore(STORE_NAME).get(key);
     req.onsuccess = () => resolve(req.result ?? null);
     req.onerror = () => reject(req.error);
   });
+  // data URL で保存したもの（プライベートモード）は Blob に戻す
+  if (typeof v === "string" && v.startsWith("data:")) return await (await fetch(v)).blob();
+  return v;
 }
 
 // 例：コラージュ app.js の先頭〜 baseImg が定義されている付近に追加してOK
@@ -1184,7 +1230,112 @@ async function loadMarblingBaseIfExists() {
   return true;
 }
 
-// 起動時に呼ぶ（DOMができてから）
-window.addEventListener("DOMContentLoaded", () => {
-  loadMarblingBaseIfExists().catch(console.error);
+// 起動時の読み込みはファイル末尾（箕輪小版：自動保存と復元）で行う
+
+// =====================================================================
+// 箕輪小版：自動保存と復元
+//  - スタンプ配置は IndexedDB（ws_art_db / images / collage_stamps）に保存
+//    座標はマーブリング画像の表示範囲（fit）に対する比率で持つので、
+//    画面の向きが変わっても、マーブリングを作り直しても位置が保たれる
+//  - 作品画像（長辺1000px JPEG）は localStorage.artworkImage と
+//    IndexedDB（artwork_image）の両方に保存し、最終確認画面で必ず見つかるようにする
+// =====================================================================
+const KEY_COLLAGE_STAMPS = "collage_stamps";
+const KEY_ARTWORK_IMAGE  = "artwork_image";
+let __restoring = true;      // 復元が終わるまで保存しない
+let __saveTimer = null;
+let __persisting = false;
+
+// スタンプの画像名（id の後ろの「-数字」をすべて取りのぞく。復元したスタンプは「名前-時刻-番号」になるため）
+function cleanStampName(name) { return String(name || "").replace(/(-[0-9]+)+$/, ""); }
+function stampNameOf(s) {
+  return cleanStampName(s.stampName || s.id);
+}
+
+function serializeStamps() {
+  const f = fit;
+  return stamps.map(s => ({
+    name: stampNameOf(s),
+    nx: (s.x - f.x) / f.w,
+    ny: (s.y - f.y) / f.h,
+    nw: (s.w * s.scale) / f.w,
+    alpha: s.alpha, color: s.color, angleDeg: s.angleDeg || 0,
+    flipX: !!s.flipX, flipY: !!s.flipY
+  }));
+}
+
+function loadTex(name) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = STAMP_BASE + name + ".png";
+  });
+}
+
+async function restoreStamps() {
+  let saved = null;
+  try { saved = await idbGet(KEY_COLLAGE_STAMPS); } catch (e) { console.warn(e); }
+  if (!saved || !Array.isArray(saved.stamps)) return;
+  const f = fit;
+  for (const d of saved.stamps) {
+    d.name = cleanStampName(d.name);   // 前に名前が長くなって保存されたものも直す
+    const tex = await loadTex(d.name);
+    if (!tex) continue;
+    const iw = tex.naturalWidth || 200, ih = tex.naturalHeight || 200;
+    const scale = (d.nw * f.w) / iw;
+    stamps.push({
+      id: d.name + "-" + Date.now() + "-" + stamps.length, stampName: d.name,
+      tex, x: f.x + d.nx * f.w, y: f.y + d.ny * f.h,
+      w: iw, h: ih, baseScale: scale, scale, multiplier: 1,
+      alpha: d.alpha, color: d.color, angleDeg: d.angleDeg,
+      selected: false, flipX: d.flipX, flipY: d.flipY
+    });
+  }
+}
+
+async function saveNow() {
+  if (__restoring) return;
+  clearTimeout(__saveTimer); __saveTimer = null;
+  try { await idbSet(KEY_COLLAGE_STAMPS, { savedAt: Date.now(), stamps: serializeStamps() }); }
+  catch (e) { console.error("スタンプ配置の保存に失敗", e); }
+  if (!baseImg && stamps.length === 0) return;
+  __persisting = true;
+  try {
+    persistArtworkImage(0.85, 1000);
+    const dataURL = localStorage.getItem("bosai_artworkImage");
+    if (dataURL) {
+      const blob = await (await fetch(dataURL)).blob();
+      await idbSet(KEY_ARTWORK_IMAGE, blob);
+    }
+  } catch (e) { console.error("作品画像の保存に失敗", e); }
+  finally { __persisting = false; }
+}
+
+function scheduleSave() {
+  if (__restoring || __persisting) return;
+  clearTimeout(__saveTimer);
+  __saveTimer = setTimeout(saveNow, 400);
+}
+
+// render のたびに保存を予約（ドラッグ中は 0.4 秒止まったら保存）
+const __render = render;
+render = function () { __render(); scheduleSave(); };
+
+// 親ページ（nav.js の「つぎへ」）から呼ぶ
+window.WS_flushSave = saveNow;
+window.addEventListener("pagehide", () => { saveNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+
+// 起動：マーブリング画像 → スタンプ配置 の順に復元
+window.addEventListener("load", async () => {
+  try { await loadMarblingBaseIfExists(); } catch (e) { console.error(e); }
+  try { await restoreStamps(); } catch (e) { console.error(e); }
+  selectedIndex = -1;
+  history.stack.length = 0; history.index = -1;
+  pushHistory();            // ここを起点に「ひとつもどす」ができる
+  __restoring = false;
+  render();
+  await saveNow();          // マーブリングだけの状態でも作品画像を用意しておく
+  window.WS_isReady = true; // 親ページ（作り直し後の仕上げ）に準備完了を知らせる
 });

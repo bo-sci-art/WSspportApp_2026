@@ -10,7 +10,7 @@ export const GUIDE = {
           type: "modal",
           content: {
             title: "ようこそ！マーブリングの世界へ！",
-            body: "右上の「終了」を押すと説明を全部見ないで制作に入れます"
+            body: "マーブリング作品制作を体験しましょう。途中でスキップもできます。"
           },
           cta: { primary: "はじめる", secondary: "スキップ" },
           advance: { mode: "click-cta" }
@@ -81,19 +81,12 @@ export const GUIDE = {
       title: "保存",
       steps: [
         {
-          id: "save",
-          type: "spotlight",
-          target: "#ctrl-save",
-          content: { title: "保存しよう", body: "作品を画像ファイルとして保存します。何回でも保存でき、最後に保存した作品がコラージュ制作の背景画になります。" },
-          advance: { mode: "event", name: "export:click" }
-        },
-        {
           id: "done",
           type: "modal",
           target: "#help-btn",
           content: {
             title: "完了！",
-            body: "では作品を制作しましょう。左上の「?」からいつでもこのチュートリアルを開けます。"
+            body: "では作品を制作しましょう。作品は「戻る」「次へ」を押すと自動で保存されます。"
           },
           cta: { primary: "閉じる" },
           advance: { mode: "click-cta" }

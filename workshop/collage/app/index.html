@@ -2,105 +2,51 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>コラージュ制作</title>
-
-<!-- ★★★ 改修版：flowプロパティ追加 ★★★ -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>コラージュ</title>
 <script>
-window.WS_STEP = {
-  // ★ 新規追加：体験ページなので true
-  showHeader: true,
-  
-  // ★ 新規追加：ステップインジケーター設定
-  flow: {
-    current: 3,  // 3番目のステップ（コラージュ）
-    total: 3,
-    labels: ['ハザードマップ', 'マーブリング', 'コラージュ', 'メッセージ']
-  },
-  
-  // 既存の設定
-  index: 4,
-  total: 6,
-  title: 'コラージュで防災行動を表現しよう',
-  
-  // ★ mission は体験ページでは不要
-  mission: {
-    purpose: 'さきほど表現した災害リスクについて、どのような「防災行動」ができるかをコラージュで表現しよう。',
-    steps: [
-      '命を守る防災行動を、考えたり調べたり相談したりする。',
-      'マーブリング作品の上にスタンプを重ねて、防災行動を表現する。',
-      '先ほど保存した写真を左上の「ファイルを選択」からアップロードしてください。',
-      'できあがった作品の説明をワークシートに記録する。'
-    ],
-    goal: '防災行動の意図が伝わるコラージュ作品が完成し、ワークシートの設問5に記録できたら完了です。',
-    examples: {
-      actions: {
-        title: '防災行動の例（いつ・何をする？）',
-        items: [
-          '<span class="chip">事前の備え</span> 家具の固定、非常持ち出し品の準備、家族の連絡手段を決める',
-          '<span class="chip">直前の避難</span> ハザードマップで避難先を確認、早めの避難開始',
-          '<span class="chip">災害時の対応</span> 初期消火、救援要請、声かけ・安否確認',
-          '<span class="chip">直後の整備</span> 避難所の役割分担、物資整理、情報掲示',
-          '<span class="chip">復旧・復興</span> ボランティア参加、地域の再建計画、再発防止の仕組みづくり'
-        ]
-      },
-      actors: {
-        title: '防災行動の主体（誰がする？）',
-        items: [
-          '<span class="chip">住民</span>（個人・家族・自治会）',
-          '<span class="chip">通勤・通学者</span>',
-          '<span class="chip">学校・企業</span>',
-          '<span class="chip">自治体</span>',
-          '<span class="chip">消防・警察・医療</span>'
-        ]
-      }
-    }
-  },
-
-  prev: '../../marbling/Mission/marbling_intro.html',  // ★ デモ用
-  next: '../Log/log_collage.html',   // ★ デモ用
-
-  mapUrl: '../../map/app/detail/index.html',
-  surveyUrl: 'https://survey123.arcgis.com/share/cff62fc5070c4f468b2c9269d5b2535f',
-  surveyHint: '今回の入力：設問6（コラージュで表現した防災行動の説明）',
-  gateKey: 'gate:step4',
-  
-  // ★ タイマーは不要
-  timer: { enabled: false }
-};
+  window.WS_STEP = {
+    title: '③ 防災行動をコラージュで表す',
+    flow: { current: 3 },
+    prev: '../../marbling/app/index.html?from=collage',   // コラージュの途中でマーブリングを直せる（スタンプは残る）
+    prevLabel: '◀ マーブリングを直す',
+    next: '../../message/artwork/artwork_submit.html',
+    mapUrl: '../../map/app/detail/index.html',
+    frameSave: 'WS_flushSave',
+    editNext: '../../message/lastconfirm/final_submit.html'
+  };
 </script>
-
-<link rel="stylesheet" href="../../common/styles.css" />
-
-<style>
-  main.stage { padding: 0; }
-  .frame-wrap {
-    width: 100%;
-    height: calc(100dvh - 56px);  /* ヘッダーぶん差し引き */
-    overflow: hidden;
-    background: #fff;
-  }
-  .frame-wrap iframe {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    touch-action: none; /* iPadでの誤スクロール抑制 */
-  }
-</style>
+<link rel="stylesheet" href="../../common/styles.css?v=r1212-1" />
 </head>
-<body>
-
+<body class="ws-frame-page">
 <main class="stage">
   <div class="frame-wrap">
-    <!-- ここに既存コラージュの index.html を読み込む -->
-    <iframe
-      src="../app/detail/index.html"
-      allow="fullscreen"
-      referrerpolicy="no-referrer-when-downgrade">
-    </iframe>
+    <iframe data-ws-work src="./detail/index.html?v=r1212-1" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
   </div>
 </main>
-
-<script src="../../common/nav.js"></script>
+<script src="../../common/progress.js?v=r1212-1"></script>
+<script src="../../common/nav.js?v=r1212-1"></script>
+<script>
+  // マーブリングを作り直したあと（?compose=1）：新しいマーブリングにスタンプをのせて作品画像を作り直し、確認画面へもどる
+  (function () {
+    if (!/[?&]compose=1(&|$)/.test(location.search)) return;
+    // 完全なアドレスにしておく（Safari は iframe の保存のあとの相対アドレスを iframe 基準で読むため）
+    var RETURN = new URL('../../message/lastconfirm/final_submit.html', location.href).href;
+    var ov = document.createElement('div');
+    ov.className = 'ws-compose-overlay';
+    ov.innerHTML = '作品を仕上げています…<br>少しお待ちください';
+    document.body.appendChild(ov);
+    var fr = document.querySelector('iframe[data-ws-work]');
+    var t0 = Date.now();
+    (function wait() {
+      var w = fr && fr.contentWindow, ready = false;
+      try { ready = !!(w && w.WS_isReady); } catch (e) {}
+      if (!ready && Date.now() - t0 < 10000) return setTimeout(wait, 150);
+      var p = Promise.resolve();
+      try { if (w && typeof w.WS_flushSave === 'function') p = Promise.resolve(w.WS_flushSave()); } catch (e) {}
+      Promise.race([p, new Promise(function (r) { setTimeout(r, 4000); })]).then(function () { location.replace(RETURN); });
+    })();
+  })();
+</script>
 </body>
 </html>

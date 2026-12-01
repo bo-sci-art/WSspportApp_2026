@@ -2,82 +2,35 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>マーブリング制作</title>
-
-<!-- 1) このステップの設定 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>マーブリング</title>
 <script>
   window.WS_STEP = {
-    // ★ 追加：ヘッダーを出す
-    showHeader: true,
-
-    // ★ 追加：ステップインジケーター設定（体験の流れ）
-    flow: {
-      current: 2,   // マーブリングは2番目
-      total: 3,     // 体験ステップは4つ想定（labelsの数と合わせる）
-      labels: ['ハザードマップ', 'マーブリング', 'コラージュ']
-    },
-
-    // 既存：全体6ステップの中での位置（あなたの元の設定を維持）
-    index: 3,
-    total: 6,
-    title: 'マーブリング制作',
-
-    mission: {
-      purpose: '先ほど決めた対象地点/区域に対して、災害リスクをアートで表現しよう。',
-      steps: [
-        '下の機能の説明を確認する。',
-        '右上の「地図」から、対象地点/区域のハザードマップを再確認できます。',
-        'マーブリングツールを使って、地域の特徴や災害リスクを表現する。'
-      ],
-      goal: '作品としてのマーブリング作品が完成したら、このセクションは完了です。'
-    },
-
-    prev: '../../map/Mission/mission_intro.html',
-    next: '../Log/log_marbling.html',
+    title: '② 災害リスクをマーブリングで表す',
+    flow: { current: 2 },
+    prev: '../../map/Log/log_hazard_map.html',
+    next: '../../collage/app/index.html',
     mapUrl: '../../map/app/detail/index.html',
-    surveyHint: '今回の入力：設問5',
-    gateKey: 'gate:step3',
-    surveyOpenMode: 'tab'
+    frameSave: 'WS_saveMarbling',
+    // 修正完了：コラージュを裏で開いてスタンプをのせ直してから確認画面へ
+    editNext: '../../collage/app/index.html?compose=1',
+    // コラージュの「マーブリングを直す」でもどってきたときの案内（「戻る」の行き先は地点の記録のまま）
+    returnNotice: {
+      param: 'from=collage',
+      badge: '✏️ 直しています',
+      html: '置いたスタンプは消えません。直したら「次へ」でコラージュに戻れます'
+    }
   };
 </script>
-
-<!-- 2) 共通スタイル（白ベース版） -->
-<link rel="stylesheet" href="../../common/styles.css" />
-
-<style>
-  /* 3) iframeを“ほぼ全画面”で使うための調整 */
-  main.stage { padding: 0; } /* 余白ゼロで広く */
-  .frame-wrap {
-    width: 100%;
-    height: calc(100dvh - 56px); /* ヘッダー分を差し引く（ヘッダー高さを56px想定） */
-    overflow: hidden;
-    background: #fff;
-  }
-  .frame-wrap iframe {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    /* iPadでのスクロールのガタつき軽減 */
-    touch-action: none;
-  }
-</style>
+<link rel="stylesheet" href="../../common/styles.css?v=r1212-1" />
 </head>
-<body>
-
-<!-- 4) ヘッダーなど（nav.js が動的に挿入） -->
+<body class="ws-frame-page">
 <main class="stage">
   <div class="frame-wrap">
-    <!-- 5) ここに既存アプリの index.html を読み込む -->
-    <iframe
-      src="./detail/index.html"
-      allow="fullscreen"
-      referrerpolicy="no-referrer-when-downgrade">
-    </iframe>
+    <iframe data-ws-work src="./detail/index.html?v=r1212-1" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
   </div>
 </main>
-
-
-<script src="../../common/nav.js"></script>
+<script src="../../common/progress.js?v=r1212-1"></script>
+<script src="../../common/nav.js?v=r1212-1"></script>
 </body>
 </html>
