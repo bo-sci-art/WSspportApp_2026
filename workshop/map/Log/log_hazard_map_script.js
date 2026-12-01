@@ -1,424 +1,154 @@
-/**
- * Log Hazard Map Page - JavaScript
- * Handles hazard selection, map interaction, location selection, and localStorage saving
- */
+// workshop/map/Log/log_hazard_map_script.js：① 災害と地点の記録
+// - 災害は config.js の BOSAI.HAZARDS（Worker と同じ値・同じ順）から選ぶ（いくつでも）
+// - 地点は地図の枠（綱島・日吉周辺、BOSAI.AREA）の中にピンを置き、「この地点に決定する」で決める。枠の外はおけない
+// - 選ぶたびに localStorage.bosai_hazardMapLog = { hazards:[…], location:{ lat, lon } } に保存する
+// - 次へ（nav.js）を押したとき、災害と地点がそろっていなければ進まない
+(function () {
+  var B = window.BOSAI;
+  var KEY = 'bosai_hazardMapLog';
+  var state = { hazards: [], temp: null, confirmed: null };
+  var map, tempMarker = null, confirmedMarker = null;
+  function $(id) { return document.getElementById(id); }
 
-// ============================================
-// Configuration
-// ============================================
+  // ---------- 保存・読み込み ----------
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ hazards: state.hazards, location: state.confirmed })); } catch (e) { console.warn(e); }
+  }
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(KEY) || '{}');
+      if (Array.isArray(d.hazards)) state.hazards = B.HAZARDS.filter(function (h) { return d.hazards.indexOf(h) >= 0; });
+      var L0 = d.location;
+      if (L0 && B.inArea(+L0.lat, +L0.lon)) state.confirmed = { lat: +L0.lat, lon: +L0.lon };
+    } catch (e) {}
+  }
 
-const CONFIG = {
-    // Default map center (Tsunashima Station, Yokohama)
-    defaultCenter: [35.5314, 139.6321],
-    defaultZoom: 15,
-    
-    // Navigation URLs
-    backUrl: '../app/index.html',
-    nextUrl: '../../marbling/Mission/marbling_intro.html', // Placeholder for next page
-    
-    // localStorage key
-    storageKey: 'hazardMapLog',
-    
-    // Hazard options (fixed list)
-    hazardOptions: [
-        '洪水（外水氾濫）',
-        '内水氾濫',
-        '高潮',
-        '津波',
-        '土砂災害（急傾斜地の崩壊）',
-        '液状化危険度',
-        '地震の揺れ（震度）',
-        '地震火災（焼失棟数）'
-    ]
-};
-
-// ============================================
-// State Management
-// ============================================
-
-const state = {
-    selectedHazards: new Set(),
-    tempLocation: null,      // Temporary pin location (not confirmed)
-    confirmedLocation: null, // Confirmed location
-    map: null,
-    tempMarker: null,
-    confirmedMarker: null
-};
-
-// ============================================
-// DOM Elements
-// ============================================
-
-const elements = {
-    hazardSelection: document.getElementById('hazardSelection'),
-    hazardValidation: document.getElementById('hazardValidation'),
-    map: document.getElementById('map'),
-    mapInstruction: document.getElementById('mapInstruction'),
-    locationConfirmation: document.getElementById('locationConfirmation'),
-    locationCoords: document.getElementById('locationCoords'),
-    locationStatus: document.getElementById('locationStatus'),
-    confirmLocationBtn: document.getElementById('confirmLocationBtn'),
-    locationConfirmed: document.getElementById('locationConfirmed'),
-    confirmedCoords: document.getElementById('confirmedCoords'),
-    changeLocationBtn: document.getElementById('changeLocationBtn'),
-    locationValidation: document.getElementById('locationValidation'),
-    backBtn: document.getElementById('backBtn'),
-    nextBtn: document.getElementById('nextBtn')
-};
-
-// ============================================
-// Initialization
-// ============================================
-
-function init() {
-    console.log('Initializing Log Hazard Map page...');
-    
-    // Load saved data if exists
-    loadSavedData();
-    
-    // Render hazard checkboxes
-    renderHazardOptions();
-    
-    // Initialize map
-    initMap();
-    
-    // Set up event listeners
-    setupEventListeners();
-    
-    // Update button state
-    updateNextButtonState();
-    
-    console.log('Initialization complete');
-}
-
-// ============================================
-// Hazard Selection
-// ============================================
-
-function renderHazardOptions() {
-    elements.hazardSelection.innerHTML = '';
-    
-    CONFIG.hazardOptions.forEach((hazard, index) => {
-        const optionDiv = document.createElement('div');
-        optionDiv.className = 'hazard-option';
-        optionDiv.dataset.hazard = hazard;
-        
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.id = `hazard-${index}`;
-        checkbox.value = hazard;
-        
-        // Restore saved state
-        if (state.selectedHazards.has(hazard)) {
-            checkbox.checked = true;
-            optionDiv.classList.add('selected');
-        }
-        
-        const label = document.createElement('label');
-        label.htmlFor = `hazard-${index}`;
-        label.textContent = hazard;
-        
-        optionDiv.appendChild(checkbox);
-        optionDiv.appendChild(label);
-        
-        // Click event on entire div
-        optionDiv.addEventListener('click', (e) => {
-            if (e.target !== checkbox) {
-                checkbox.checked = !checkbox.checked;
-            }
-            handleHazardToggle(hazard, checkbox.checked, optionDiv);
-        });
-        
-        // Change event on checkbox
-        checkbox.addEventListener('change', (e) => {
-            handleHazardToggle(hazard, e.target.checked, optionDiv);
-        });
-        
-        elements.hazardSelection.appendChild(optionDiv);
+  // ---------- 災害 ----------
+  function renderHazards() {
+    var box = $('hazardSelection');
+    box.innerHTML = '';
+    B.HAZARDS.forEach(function (h, i) {
+      var lab = document.createElement('label');
+      lab.className = 'hz' + (state.hazards.indexOf(h) >= 0 ? ' on' : '');
+      lab.innerHTML = '<input type="checkbox" id="hz-' + i + '"><span></span>';
+      lab.querySelector('span').textContent = h;
+      var cb = lab.querySelector('input');
+      cb.value = h;
+      cb.checked = state.hazards.indexOf(h) >= 0;
+      cb.addEventListener('change', function () {
+        var set = state.hazards.filter(function (x) { return x !== h; });
+        if (cb.checked) set.push(h);
+        state.hazards = B.HAZARDS.filter(function (x) { return set.indexOf(x) >= 0; });
+        lab.classList.toggle('on', cb.checked);
+        if (state.hazards.length) $('hazardValidation').hidden = true;
+        save();
+      });
+      box.appendChild(lab);
     });
-}
+  }
 
-function handleHazardToggle(hazard, checked, optionDiv) {
-    if (checked) {
-        state.selectedHazards.add(hazard);
-        optionDiv.classList.add('selected');
-    } else {
-        state.selectedHazards.delete(hazard);
-        optionDiv.classList.remove('selected');
-    }
-    
-    // Hide validation message if at least one is selected
-    if (state.selectedHazards.size > 0) {
-        elements.hazardValidation.style.display = 'none';
-    }
-    
-    updateNextButtonState();
-    console.log('Selected hazards:', Array.from(state.selectedHazards));
-}
-
-// ============================================
-// Map Initialization
-// ============================================
-
-function initMap() {
-    // Initialize Leaflet map
-    state.map = L.map('map').setView(CONFIG.defaultCenter, CONFIG.defaultZoom);
-    
-    // Add OpenStreetMap tile layer
+  // ---------- 地図 ----------
+  function pin(cls) {
+    return L.divIcon({ className: 'pin ' + cls, html: '<span></span>', iconSize: [30, 40], iconAnchor: [15, 38] });
+  }
+  var toastTimer = null;
+  function toast() {
+    var t = $('mapToast');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2200);
+  }
+  function initMap() {
+    var bounds = L.latLngBounds(B.areaBounds());
+    map = L.map('map', {
+      maxBounds: bounds.pad(0.35), maxBoundsViscosity: 0.9, minZoom: 13, maxZoom: 18,
+      zoomControl: true, tap: true
+    });
+    map.fitBounds(bounds, { padding: [10, 10] });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-        maxZoom: 19
-    }).addTo(state.map);
-    
-    // Map click event
-    state.map.on('click', handleMapClick);
-    
-    console.log('Map initialized');
-}
+      attribution: '© OpenStreetMap contributors', maxZoom: 19
+    }).addTo(map);
 
-function handleMapClick(e) {
-    const lat = e.latlng.lat;
-    const lon = e.latlng.lng;
-    
-    console.log('Map clicked:', lat, lon);
-    
-    // Store as temporary location
-    state.tempLocation = { lat, lon };
-    
-    // Remove previous temporary marker
-    if (state.tempMarker) {
-        state.map.removeLayer(state.tempMarker);
+    // 枠の外を少し暗くする（世界全体の四角に、枠の形の穴をあける）
+    var A = B.AREA;
+    var outer = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
+    var hole = [[A.south, A.west], [A.north, A.west], [A.north, A.east], [A.south, A.east]];
+    L.polygon([outer, hole], { stroke: false, fillColor: '#17375e', fillOpacity: 0.28, interactive: false }).addTo(map);
+    L.rectangle(bounds, { color: '#e8731c', weight: 3, fill: false, dashArray: '8 6', interactive: false }).addTo(map);
+
+    map.on('click', function (e) {
+      var lat = e.latlng.lat, lon = e.latlng.lng;
+      if (!B.inArea(lat, lon)) { toast(); return; }
+      state.temp = { lat: lat, lon: lon };
+      if (tempMarker) map.removeLayer(tempMarker);
+      tempMarker = L.marker([lat, lon], { icon: pin('pin--temp') }).addTo(map);
+      renderLoc();
+    });
+    if (state.confirmed) {
+      confirmedMarker = L.marker([state.confirmed.lat, state.confirmed.lon], { icon: pin('pin--ok') }).addTo(map);
+      map.setView([state.confirmed.lat, state.confirmed.lon], 15);
     }
-    
-    // Add new temporary marker (yellow/orange)
-    state.tempMarker = L.marker([lat, lon], {
-        icon: L.icon({
-            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png',
-            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
-            iconSize: [25, 41],
-            iconAnchor: [12, 41],
-            popupAnchor: [1, -34],
-            shadowSize: [41, 41]
-        })
-    }).addTo(state.map);
-    
-    // Update instruction
-    elements.mapInstruction.textContent = '📍 ピンが配置されました。下のボタンで確定してください';
-    
-    // Show confirmation UI
-    elements.locationConfirmation.style.display = 'flex';
-    elements.locationCoords.textContent = `緯度: ${lat.toFixed(6)}, 経度: ${lon.toFixed(6)}`;
-    elements.locationStatus.textContent = '未確定';
-    
-    // Hide confirmed section if visible
-    elements.locationConfirmed.style.display = 'none';
-    elements.locationValidation.style.display = 'none';
-}
+    // 画面の大きさや向きが変わったら、地図の大きさを合わせ直す
+    if (window.ResizeObserver) new ResizeObserver(function () { map.invalidateSize(); }).observe($('map'));
+  }
 
-function confirmLocation() {
-    if (!state.tempLocation) return;
-    
-    // Move temp location to confirmed
-    state.confirmedLocation = { ...state.tempLocation };
-    
-    console.log('Location confirmed:', state.confirmedLocation);
-    
-    // Remove temporary marker
-    if (state.tempMarker) {
-        state.map.removeLayer(state.tempMarker);
-        state.tempMarker = null;
-    }
-    
-    // Add confirmed marker (green)
-    if (state.confirmedMarker) {
-        state.map.removeLayer(state.confirmedMarker);
-    }
-    
-    state.confirmedMarker = L.marker([state.confirmedLocation.lat, state.confirmedLocation.lon], {
-        icon: L.icon({
-            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
-            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
-            iconSize: [25, 41],
-            iconAnchor: [12, 41],
-            popupAnchor: [1, -34],
-            shadowSize: [41, 41]
-        })
-    }).addTo(state.map);
-    
-    // Update UI
-    elements.mapInstruction.textContent = '✓ 地点／区域が確定されました';
-    elements.locationConfirmation.style.display = 'none';
-    elements.locationConfirmed.style.display = 'block';
-    elements.confirmedCoords.textContent = `緯度: ${state.confirmedLocation.lat.toFixed(6)}, 経度: ${state.confirmedLocation.lon.toFixed(6)}`;
-    elements.locationValidation.style.display = 'none';
-    
-    // Clear temp location
-    state.tempLocation = null;
-    
-    updateNextButtonState();
-}
-
-function changeLocation() {
-    console.log('Changing location...');
-    
-    // Remove confirmed marker
-    if (state.confirmedMarker) {
-        state.map.removeLayer(state.confirmedMarker);
-        state.confirmedMarker = null;
-    }
-    
-    // Clear confirmed location
-    state.confirmedLocation = null;
-    
-    // Update UI
-    elements.locationConfirmed.style.display = 'none';
-    elements.mapInstruction.textContent = '📍 地図をクリックして対象地点を選択してください';
-    
-    updateNextButtonState();
-}
-
-// ============================================
-// Validation
-// ============================================
-
-function validateForm() {
-    let isValid = true;
-    
-    // Check hazards
-    if (state.selectedHazards.size === 0) {
-        elements.hazardValidation.style.display = 'block';
-        isValid = false;
+  function renderLoc() {
+    var st = $('locStatus'), ok = $('confirmLocationBtn'), ch = $('changeLocationBtn');
+    if (state.temp) {
+      st.textContent = '📍 ピンを置きました（まだ決まっていません）';
+      st.className = 'loc-status loc-status--temp';
+      ok.hidden = false; ch.hidden = true;
+    } else if (state.confirmed) {
+      st.textContent = '✓ 地点が決まりました';
+      st.className = 'loc-status loc-status--ok';
+      ok.hidden = true; ch.hidden = false;
     } else {
-        elements.hazardValidation.style.display = 'none';
+      st.textContent = 'まだ地点を決めていません';
+      st.className = 'loc-status';
+      ok.hidden = true; ch.hidden = true;
     }
-    
-    // Check location
-    if (!state.confirmedLocation) {
-        elements.locationValidation.style.display = 'block';
-        isValid = false;
-    } else {
-        elements.locationValidation.style.display = 'none';
+  }
+  function confirmLocation() {
+    if (!state.temp) return;
+    state.confirmed = state.temp; state.temp = null;
+    if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; }
+    if (confirmedMarker) map.removeLayer(confirmedMarker);
+    confirmedMarker = L.marker([state.confirmed.lat, state.confirmed.lon], { icon: pin('pin--ok') }).addTo(map);
+    $('locationValidation').hidden = true;
+    save();
+    renderLoc();
+  }
+  function changeLocation() {
+    if (confirmedMarker) { map.removeLayer(confirmedMarker); confirmedMarker = null; }
+    state.confirmed = null;
+    save();
+    renderLoc();
+  }
+
+  // 次へ（nav.js から呼ばれる）：そろっていなければ進まない
+  function validate() {
+    var ok = true;
+    if (!state.hazards.length) { $('hazardValidation').hidden = false; ok = false; } else $('hazardValidation').hidden = true;
+    if (!state.confirmed) {
+      var v = $('locationValidation');
+      v.textContent = state.temp ? '⚠️ 「この地点に決定する」を押してください' : '⚠️ 地点を決めてください';
+      v.hidden = false; ok = false;
+    } else $('locationValidation').hidden = true;
+    if (!ok) {
+      var first = document.querySelector('.log-error:not([hidden])');
+      if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    
-    return isValid;
-}
+    return ok;
+  }
 
-function updateNextButtonState() {
-    const hasHazards = state.selectedHazards.size > 0;
-    const hasLocation = state.confirmedLocation !== null;
-    
-    elements.nextBtn.disabled = !(hasHazards && hasLocation);
-}
-
-// ============================================
-// Data Persistence (localStorage)
-// ============================================
-
-function saveData() {
-    const data = {
-        hazards: Array.from(state.selectedHazards),
-        location: state.confirmedLocation
-    };
-    
-    localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
-    console.log('Data saved to localStorage:', data);
-}
-
-function loadSavedData() {
-    const savedData = localStorage.getItem(CONFIG.storageKey);
-    
-    if (savedData) {
-        try {
-            const data = JSON.parse(savedData);
-            console.log('Loaded saved data:', data);
-            
-            // Restore hazards
-            if (data.hazards && Array.isArray(data.hazards)) {
-                data.hazards.forEach(hazard => state.selectedHazards.add(hazard));
-            }
-            
-            // Restore location
-            if (data.location && data.location.lat && data.location.lon) {
-                state.confirmedLocation = data.location;
-                
-                // Will be rendered after map initialization
-                setTimeout(() => {
-                    if (state.confirmedLocation) {
-                        // Add confirmed marker
-                        state.confirmedMarker = L.marker([state.confirmedLocation.lat, state.confirmedLocation.lon], {
-                            icon: L.icon({
-                                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
-                                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
-                                iconSize: [25, 41],
-                                iconAnchor: [12, 41],
-                                popupAnchor: [1, -34],
-                                shadowSize: [41, 41]
-                            })
-                        }).addTo(state.map);
-                        
-                        // Center map on location
-                        state.map.setView([state.confirmedLocation.lat, state.confirmedLocation.lon], CONFIG.defaultZoom);
-                        
-                        // Update UI
-                        elements.mapInstruction.textContent = '✓ 地点／区域が確定されました';
-                        elements.locationConfirmed.style.display = 'block';
-                        elements.confirmedCoords.textContent = `緯度: ${state.confirmedLocation.lat.toFixed(6)}, 経度: ${state.confirmedLocation.lon.toFixed(6)}`;
-                    }
-                }, 500);
-            }
-        } catch (e) {
-            console.error('Error loading saved data:', e);
-        }
-    }
-}
-
-// ============================================
-// Navigation
-// ============================================
-
-function handleBack() {
-    // Save current state before leaving
-    saveData();
-    window.location.href = CONFIG.backUrl;
-}
-
-function handleNext() {
-    // Validate before proceeding
-    if (!validateForm()) {
-        console.log('Validation failed');
-        return;
-    }
-    
-    // Save data to localStorage
-    saveData();
-    
-    // Navigate to next page
-    console.log('Proceeding to next page...');
-    window.location.href = CONFIG.nextUrl;
-}
-
-// ============================================
-// Event Listeners
-// ============================================
-
-function setupEventListeners() {
-    // Confirm location button
-    elements.confirmLocationBtn.addEventListener('click', confirmLocation);
-    
-    // Change location button
-    elements.changeLocationBtn.addEventListener('click', changeLocation);
-    
-    // Navigation buttons
-    elements.backBtn.addEventListener('click', handleBack);
-    elements.nextBtn.addEventListener('click', handleNext);
-}
-
-// ============================================
-// Initialize on DOM Ready
-// ============================================
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-} else {
-    init();
-}
+  load();
+  renderHazards();
+  initMap();
+  renderLoc();
+  $('confirmLocationBtn').addEventListener('click', confirmLocation);
+  $('changeLocationBtn').addEventListener('click', changeLocation);
+  window.WS_STEP.beforeNext = validate;
+  window.WS_STEP.beforeLeave = save;
+  // テストで使う
+  window.WS_hazardLog = { state: state, map: function () { return map; } };
+})();
