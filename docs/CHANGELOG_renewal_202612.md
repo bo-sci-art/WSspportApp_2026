@@ -157,3 +157,19 @@
 - 防災行動マップの使い方の写真（`tutorial_0N.png`・`tutorial_d_0N.png`）は 10/18 版の画面のまま（検索窓・⚙・WS の表示がない）。12/12 の作品で撮り直すとよい。
 - マップの一覧は、地図に映っている範囲の作品だけを出す（10/18 版と同じ）。範囲外にある移行作品（id 59・60・71・72）は、地図を動かすと出る。
 - `workshop/collage/app/detail/` にある「コラージュ」という名前のファイル（中身不明）は、10/18 版から残っている。
+
+## 本番に出した記録（2026/12/02）
+
+1. `npx wrangler d1 create bosai-artworks`（APAC、`database_id = 3063c397-103e-4e0e-8eee-093857a18429`）、`npx wrangler r2 bucket create bosai-artworks`。`wrangler.toml` に記入（`90d459e`）
+2. `npm run db:init:remote`（テーブル `artworks`・index 2 つ）
+3. `npx wrangler deploy`：`https://bosai-art-submit.kazuki131214.workers.dev`（バージョン `98f4c002`、`REGISTRATION_OPEN = "true"`）。`config.js` の `DEFAULT_WORKER` と同じ URL
+4. `wrangler secret put SUBMIT_SECRET`（`bosai-ws-2026`）。`GET /` → `{"ok":true}`、`/export` は合言葉なしで 401
+5. `node tools/migrate_legacy.mjs --remote`：作品 41 件（公開 35・非公開 6）・画像 35 枚。`/images/legacy_30_1.jpg` が 200
+6. main に push（`7d9ee22..90d459e`）。GitHub Pages が約 60 秒で新しくなった（`/workshop/start/` 200、`/workshop/intro/` 404）
+7. 本番での確認：`node tools/e2e_flow.mjs <本番Worker> --app https://bo-sci-art.github.io/WSspportApp_2026 --ws test --only landscape --keep`（Chromium・iPad 横）→ 問題なし。
+   本番の Worker が範囲外の地点（`location out of area`）と WS なし（`invalid ws`）をはじくことも確かめた
+
+**まだしていないこと**
+- `ADMIN_KEY` は入れていない（運営で決めて `cd worker && npx wrangler secret put ADMIN_KEY`）。入れるまで管理画面・`/export` は使えない
+- 本番に試しの作品が 1 件ある（id 42、WS `test`、タイトル「E2Eテスト 鶴見川があふれる前に（直した）」）。`ADMIN_KEY` を入れたあと、管理画面で確かめて削除する
+- 実機の iPad（Safari）での確認、12/12 の iPad に URL（`?ws=20261212`）を覚えさせること

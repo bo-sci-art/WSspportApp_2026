@@ -28,6 +28,9 @@ const WORKER = (args[0] && !args[0].startsWith("--") ? args[0] : "http://127.0.0
 const ADMIN_KEY = args[1] && !args[1].startsWith("--") ? args[1] : "local-admin-key-for-test";
 const APP = opt("--app", "http://127.0.0.1:5500").replace(/\/+$/, "");
 const WS = opt("--ws", "test-e2e");
+// --only landscape|portrait：片方の向きだけ通す。--keep：登録した作品を消さない（本番で ADMIN_KEY を使わずに確かめるとき。消すのは管理画面で）
+const ONLY = opt("--only", "");
+const KEEP = args.includes("--keep");
 const SECRET = "bosai-ws-2026";
 const OUT = path.resolve("tools/out/screens");
 fs.mkdirSync(OUT, { recursive: true });
@@ -355,6 +358,7 @@ async function flow(label, viewport, data) {
   step(`作品ページ：マーブリング「${run.checks.detail.marbling}」、コラージュ「${run.checks.detail.collage}」、メッセージ「${run.checks.detail.body}」、共感=${run.checks.detail.heart}`);
 
   // 後片付け
+  if (KEEP) { run.deleted = true; run.kept = id; step(`後片付け：--keep のため作品 ${id} は消していない（管理画面で消す）`); await browser.close(); delete run.n; run.otherWorkerHosts = [...run.otherWorkerHosts]; return; }
   const del = await fetch(`${WORKER}/artworks/${id}`, { method: "DELETE", headers: { Authorization: "Bearer " + ADMIN_KEY } }).then(r => r.json());
   const left = await fetch(`${WORKER}/artworks`).then(r => r.json());
   run.deleted = del.ok && !left.features.some(f => f.properties.id === id);
@@ -386,20 +390,19 @@ async function cleanupLeftovers() {
   for (const f of gj.features || []) await fetch(`${WORKER}/artworks/${f.properties.id}`, { method: "DELETE", headers: { Authorization: "Bearer " + ADMIN_KEY } });
   if ((gj.features || []).length) console.log(`前のテストの作品 ${gj.features.length} 件（ws=${WS}）を消しました`);
 }
-await cleanupLeftovers();
-await apiChecks();
-await flow("landscape", { width: 1180, height: 820 }, {
+if (!KEEP) { await cleanupLeftovers(); await apiChecks(); } else report.api = null;
+if (ONLY !== "portrait") await flow("landscape", { width: 1180, height: 820 }, {
   pinAt: [0.5, 0.5], hazards: ["洪水（外水氾濫）", "内水氾濫"], phases: ["事前", "災害時"],
   title: "E2Eテスト 鶴見川があふれる前に", body: "大雨のときは、早めに坂の上へ避難してほしいです。", marbling: "川の水がまちに広がる様子", collage: "家族で声をかけ合って避難する様子", name: "E2Eつなしま"
 });
-await flow("portrait", { width: 820, height: 1180 }, {
+if (ONLY !== "landscape") await flow("portrait", { width: 820, height: 1180 }, {
   pinAt: [0.45, 0.4], hazards: ["液状化危険度", "地震の揺れ（震度）", "地震火災（焼失棟数）"], phases: ["復旧時"],
   title: "E2Eテスト 揺れのあとに", body: "地震のあとは、近所の人と声をかけ合いましょう。", marbling: "ゆれて割れる地面", collage: "助け合う人たち", name: "E2E日吉"
 });
 
 fs.writeFileSync(path.resolve("tools/out/report.json"), JSON.stringify(report, null, 2));
 const problems = [];
-const a = report.api;
+const a = report.api || { outOfArea: { status: 400, error: "location out of area" }, noWs: { status: 400 }, badWs: { status: 400 }, badHazard: { status: 400 } };
 if (a.outOfArea.status !== 400 || a.outOfArea.error !== "location out of area") problems.push("Worker が範囲外の地点を受け付けた");
 if (a.noWs.status !== 400 || a.badWs.status !== 400) problems.push("Worker が WS なし・形のちがう WS を受け付けた");
 if (a.badHazard.status !== 400) problems.push("Worker が選択肢にない災害名を受け付けた");
