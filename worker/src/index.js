@@ -80,6 +80,9 @@ async function submit(request, env, cors) {
   if (!inArea(lat, lon)) return json({ ok: false, error: "location out of area" }, 400, cors);
 
   const props = body.properties && typeof body.properties === "object" ? body.properties : {};
+  // ws は切りつめる前に形を確かめる（41文字の ws を 40文字に切って、別の WS として登録しないように）
+  const rawWs = String(props.ws ?? body.ws ?? "").trim();
+  if (!WS_RE.test(rawWs)) return json({ ok: false, error: "invalid ws" }, 400, cors);
   const f = {};
   for (const k of TEXT_FIELDS) {
     const v = k === "ws" ? (props.ws ?? body.ws) : props[k];
@@ -383,6 +386,8 @@ function corsHeaders(request, env) {
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "86400",
+    // 管理画面の書き出しで、Worker がつけたファイル名（artworks_<ws>_<日時>.geojson）を読めるように
+    "Access-Control-Expose-Headers": "Content-Disposition",
     "Vary": "Origin"
   };
   if (origin && (isLocal || allowed.includes(origin))) h["Access-Control-Allow-Origin"] = origin;
