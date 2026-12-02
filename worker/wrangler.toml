@@ -11,8 +11,8 @@ REGISTRATION_OPEN = "true"
 [[d1_databases]]
 binding = "DB"
 database_name = "bosai-artworks"
-# ↓ 「wrangler d1 create bosai-artworks」で表示された database_id に書きかえる
-database_id = "00000000-0000-0000-0000-000000000000"
+# 「wrangler d1 create bosai-artworks」で作った D1（2026/12/02）
+database_id = "3063c397-103e-4e0e-8eee-093857a18429"
 
 [[r2_buckets]]
 binding = "IMAGES"
