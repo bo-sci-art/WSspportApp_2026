@@ -117,7 +117,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function initArtwork(){
     const info = document.getElementById("artwork-info");
     if (info) info.innerHTML = (P.Message ? '<div class="artwork-title-label">'+esc(P.Message)+'</div>' : '') +
-      '<div class="simple-author-label">作者: '+esc(P.field_25||"匿名")+'</div>' +
+      '<div class="simple-author-label">ペンネーム: '+esc(P.field_25||"（なし）")+'</div>' +
       (P.ws ? '<div class="artwork-ws-label">'+esc(B.wsName(P.ws))+'</div>' : '');
     const img = document.getElementById("art-image");
     if (img){ img.src = B.imageUrl(P) || PLACEHOLDER; img.onerror=function(){ this.style.visibility="hidden"; }; }

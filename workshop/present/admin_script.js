@@ -99,7 +99,7 @@
     return j.getUTCFullYear() + "/" + z(j.getUTCMonth() + 1) + "/" + z(j.getUTCDate()) + " " + z(j.getUTCHours()) + ":" + z(j.getUTCMinutes());
   }
   function itemLabel(p) {
-    return "id " + p.id + "　" + (p.field_25 || "作者名なし") + "　「" + (p.Message || "（タイトルなし）") + "」";
+    return "id " + p.id + "　" + (p.field_25 || "ペンネームなし") + "　「" + (p.Message || "（タイトルなし）") + "」";
   }
 
   // ---------------- 一覧 ----------------
@@ -131,7 +131,7 @@
       }
       return true;
     }).sort(function (a, b) {
-      // 並び順：作者名の順（あいうえお順。作者名のない作品は最後、同じ作者名は id の順）／登録した順（id）
+      // 並び順：ペンネームの順（あいうえお順。ペンネームのない作品は最後、同じペンネームは id の順）／登録した順（id）
       if (byName) {
         var na = String(a.field_25 || ""), nb = String(b.field_25 || "");
         if (!na !== !nb) return na ? -1 : 1;
@@ -370,7 +370,7 @@
   }
 
   // ---------------- 確認・修正パネル ----------------
-  var FIELD_NAMES = { ws: "WS", field_25: "作者名", Message: "作品タイトル", Body: "伝えたいメッセージ", Mabling: "マーブリングで表現したこと", collage: "コラージュで表現したこと", field_23: "いつの行動か", field_24: "題材にした災害", pin: "ピンの位置" };
+  var FIELD_NAMES = { ws: "WS", field_25: "ペンネーム", Message: "作品タイトル", Body: "伝えたいメッセージ", Mabling: "マーブリングで表現したこと", collage: "コラージュで表現したこと", field_23: "いつの行動か", field_24: "題材にした災害", pin: "ピンの位置" };
   var TEXT_INPUTS = { ws: "efWs", field_25: "efName", Message: "efTitle", Body: "efBody", Mabling: "efMabling", collage: "efCollage" };
   var MAX = { Message: 300, Body: 2000, Mabling: 3000, collage: 3000, field_25: 100 };
   var editing = null;     // { id, orig: {...}, pin, phaseAll, hazardAll }
@@ -528,7 +528,7 @@
   // 画面の中で先に確かめる
   function validate(v, ch) {
     if (!B.wsOk(v.ws)) return "WS は半角の英数字・-・_（40文字まで）で入れてください。";
-    if (!v.field_25) return "作者名が空です。作者名を入れてください。";
+    if (!v.field_25) return "ペンネームが空です。ペンネームを入れてください。";
     if (!v.Message) return "作品タイトルが空です。タイトルを入れてください。";
     for (var k in MAX) if (v[k] && v[k].length > MAX[k]) return "「" + FIELD_NAMES[k] + "」が長すぎます（" + MAX[k] + "文字まで）。";
     if (ch.indexOf("pin") >= 0) { var pp = parsePin(v.pin); if (!pp || !B.inArea(pp.lat, pp.lon)) return "ピンは枠（綱島・日吉周辺）の中に置いてください。"; }
@@ -538,7 +538,7 @@
   function friendlyError(code, field, max) {
     switch (code) {
       case "invalid ws": return "WS は半角の英数字・-・_（40文字まで）で入れてください。";
-      case "invalid name": return "作者名が空です。作者名を入れてください。";
+      case "invalid name": return "ペンネームが空です。ペンネームを入れてください。";
       case "title required": return "作品タイトルが空です。タイトルを入れてください。";
       case "invalid phase": return "いつの行動かを選び直してください。";
       case "invalid hazard": return "題材にした災害を選び直してください。";

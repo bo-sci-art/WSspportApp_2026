@@ -46,10 +46,10 @@
       <label>並び順
         <select id="sortOrder">
           <option value="id">登録した順（id）</option>
-          <option value="name">作者名の順</option>
+          <option value="name">ペンネームの順</option>
         </select>
       </label>
-      <input type="search" id="searchInput" placeholder="作者名・タイトルで検索">
+      <input type="search" id="searchInput" placeholder="ペンネーム・タイトルで検索">
       <button type="button" id="reloadBtn" class="btn btn-ghost">読み直す</button>
       <button type="button" id="exportBtn" class="btn btn-ghost" title="今の WS の絞り込みで、非公開の作品もふくめて GeoJSON に書き出します">書き出し（GeoJSON）</button>
       <span id="countInfo" class="adm-count"></span>
@@ -64,7 +64,7 @@
           <th class="c-img">画像</th>
           <th class="c-id">id</th>
           <th class="c-ws">WS</th>
-          <th class="c-num">作者名</th>
+          <th class="c-num">ペンネーム</th>
           <th>タイトル</th>
           <th class="c-place">災害</th>
           <th class="c-phase">いつの行動</th>
@@ -133,7 +133,7 @@
           <p class="ef-hint" id="efWsName"></p>
         </div>
         <div class="ef" data-field="field_25">
-          <label class="ef-label" for="efName">作者名 <span class="ef-hint">（ニックネーム可）</span></label>
+          <label class="ef-label" for="efName">ペンネーム</label>
           <input type="text" id="efName" maxlength="100" autocomplete="off" spellcheck="false">
         </div>
         <div class="ef" data-field="Message">
@@ -188,6 +188,6 @@
 
   <script src="../common/config.js?v=r1212-1"></script>
   <script src="./leaflet.js"></script>
-  <script src="./admin_script.js?v=r1212-1"></script>
+  <script src="./admin_script.js?v=r1212-2"></script>
 </body>
 </html>

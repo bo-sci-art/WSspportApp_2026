@@ -35,7 +35,7 @@ try {
   await badSubmit("ws の形がちがう", base({ ws: "2026/12/12" }), "invalid ws");
   await badSubmit("ws 41文字", base({ ws: "a".repeat(41) }), "invalid ws");
   await badSubmit("タイトルなし", base({ Message: " " }), "title required");
-  await badSubmit("作者名なし", base({ field_25: "　" }), "invalid name");
+  await badSubmit("ペンネームなし", base({ field_25: "　" }), "invalid name");
   await badSubmit("災害がちがう名前", base({ field_24: "竜巻" }), "invalid hazard");
   await badSubmit("災害が古い書き方", base({ field_24: "川の水があふれる洪水（外水氾濫）" }), "invalid hazard");
   await badSubmit("いつの行動かがちがう", base({ field_23: "A班" }), "invalid phase");
@@ -60,9 +60,9 @@ try {
 
   // 2. 入力チェック
   const bad = async (name, body, code) => { const r = await put(id, body); const j = await r.json().catch(() => ({})); ok("2. " + name + " → 400 " + code, r.status === 400 && j.error === code, r.status + " " + j.error); };
-  await bad("作者名 空", { field_25: "" }, "invalid name");
-  await bad("作者名 空白だけ", { field_25: "　 " }, "invalid name");
-  await bad("作者名 null", { field_25: null }, "invalid name");
+  await bad("ペンネーム 空", { field_25: "" }, "invalid name");
+  await bad("ペンネーム 空白だけ", { field_25: "　 " }, "invalid name");
+  await bad("ペンネーム null", { field_25: null }, "invalid name");
   await bad("タイトル 空", { Message: "" }, "title required");
   await bad("ws 形がちがう", { ws: "12/12" }, "invalid ws");
   await bad("いつの行動 ちがう", { field_23: "事前, あした" }, "invalid phase");
@@ -84,10 +84,10 @@ try {
   const p = pub && pub.properties, c = pub && pub.geometry.coordinates;
   ok("3. ws を直す", j.ok && p.ws === "test-edit-2", p && p.ws);
   ok("3. いつの行動・災害を選択肢の順で保存（重なりは1つに）", p.field_23 === "事前, 災害時" && p.field_24 === "洪水（外水氾濫）, 津波", p.field_23 + " / " + p.field_24);
-  ok("3. 作者名（空白を整えて）・メッセージ・マーブリングを保存、空のコラージュは null", p.field_25 === "ぼうさい ヒーロー" && p.Body === "直した文" && p.Mabling === "直したマーブリング" && p.collage === null, JSON.stringify([p.field_25, p.collage]));
+  ok("3. ペンネーム（空白を整えて）・メッセージ・マーブリングを保存、空のコラージュは null", p.field_25 === "ぼうさい ヒーロー" && p.Body === "直した文" && p.Mabling === "直したマーブリング" && p.collage === null, JSON.stringify([p.field_25, p.collage]));
   ok("3. ピンが動く（範囲の中）", c && c[0] === 139.63 && c[1] === 35.53, JSON.stringify(c));
   r = await put(id, { field_25: "あ".repeat(120) });
-  ok("3. 作者名は 100 文字で切って保存", r.status === 200 && (await findExport(id)).properties.field_25.length === 100);
+  ok("3. ペンネームは 100 文字で切って保存", r.status === 200 && (await findExport(id)).properties.field_25.length === 100);
 
   // 3b. 移行した作品：もとからある古い値はそのまま残せる
   const legacy = (await exportAll()).find(f => f.properties.legacy && /津波（浸水深、慶長型地震）/.test(f.properties.field_24 || ""));

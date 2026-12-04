@@ -51,14 +51,14 @@ try {
     await page.locator("#listView").waitFor();
     ok(`[${label}] 合言葉は bosaiAdminKey にだけ入る`, await page.evaluate(() => !!sessionStorage.getItem("bosaiAdminKey") && !localStorage.getItem("bosaiAdminKey")));
 
-    // WS で絞る・作者名で探す・並び順
+    // WS で絞る・ペンネームで探す・並び順
     await page.selectOption("#wsFilter", WS);
     ok(`[${label}] WS で絞り込める`, (await page.locator("#rows tr").count()) === 2, await page.locator("#rows tr").count());
     await page.fill("#searchInput", "管理テスト2");
-    ok(`[${label}] 作者名で探せる`, (await page.locator("#rows tr").count()) === 1);
+    ok(`[${label}] ペンネームで探せる`, (await page.locator("#rows tr").count()) === 1);
     await page.fill("#searchInput", "");
     await page.selectOption("#sortOrder", "name");
-    ok(`[${label}] 作者名の順に並ぶ`, (await page.locator("#rows tr").first().getAttribute("data-id")) === String(id));
+    ok(`[${label}] ペンネームの順に並ぶ`, (await page.locator("#rows tr").first().getAttribute("data-id")) === String(id));
     await page.screenshot({ path: path.join(OUT, `${label}_00_list.png`) });
 
     // 書き出し（今の WS で）

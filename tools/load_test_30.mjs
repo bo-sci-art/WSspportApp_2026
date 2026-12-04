@@ -83,7 +83,7 @@ const imgCheck = await fetch(BASE + "/" + mine[0]?.properties.images[0]);
 console.log(`画像の取得: ${imgCheck.status} ${imgCheck.headers.get("content-type")}`);
 const textOk = mine.every(f => f.properties.Body === BODY && f.properties.ws === WS);
 const namesOk = new Set(mine.map(f => f.properties.field_25)).size === N;
-console.log(`日本語の文章・ws: ${textOk ? "正しく保存" : "おかしい！"}、作者名: ${namesOk ? "全部ちがう名前で保存" : "おかしい！"}`);
+console.log(`日本語の文章・ws: ${textOk ? "正しく保存" : "おかしい！"}、ペンネーム: ${namesOk ? "全部ちがう名前で保存" : "おかしい！"}`);
 
 if (!KEEP) {
   let del = 0;

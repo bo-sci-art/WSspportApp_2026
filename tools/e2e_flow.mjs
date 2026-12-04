@@ -24,8 +24,10 @@ const NAV = { waitUntil: "domcontentloaded" };
 
 const args = process.argv.slice(2);
 const opt = (name, def) => (args.includes(name) ? args[args.indexOf(name) + 1] : def);
-const WORKER = (args[0] && !args[0].startsWith("--") ? args[0] : "http://127.0.0.1:8787").replace(/\/+$/, "");
-const ADMIN_KEY = args[1] && !args[1].startsWith("--") ? args[1] : "local-admin-key-for-test";
+// 位置で渡す引数（Worker の URL・ADMIN_KEY）。--app・--ws・--only の値は数えない
+const POS = args.filter((v, i) => !v.startsWith("--") && !(i > 0 && /^--(app|ws|only)$/.test(args[i - 1])));
+const WORKER = (POS[0] || "http://127.0.0.1:8787").replace(/\/+$/, "");
+const ADMIN_KEY = POS[1] || "local-admin-key-for-test";
 const APP = opt("--app", "http://127.0.0.1:5500").replace(/\/+$/, "");
 const WS = opt("--ws", "test-e2e");
 // --only landscape|portrait：片方の向きだけ通す。--keep：登録した作品を消さない（本番で ADMIN_KEY を使わずに確かめるとき。消すのは管理画面で）

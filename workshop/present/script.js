@@ -3,7 +3,7 @@
    - 作品は Cloudflare Worker の GET /artworks から読む（D1。公開中の作品だけ）。画像は Worker の /images/<key>
    - URL に ?ws=20261212 があれば、その WS の作品だけを出す（画面にも WS 名を出す）。
      なければ今までの WS の作品を全部出し、「WS」で絞り込める（一覧は作品の ws から作る）
-   - 作者名・タイトルで探す検索窓、絞り込みはいつも表示、ヘッダーの ⚙ から管理画面へ（箕輪小版 4f1ecdc・761c8fd）
+   - ペンネーム・タイトルで探す検索窓、絞り込みはいつも表示、ヘッダーの ⚙ から管理画面へ（箕輪小版 4f1ecdc・761c8fd）
    - 取り下げは管理画面の「非公開」で行う（10/18 版の HIDDEN_IDS はやめた）
    ========================================================= */
 document.addEventListener("DOMContentLoaded", () => {
@@ -282,7 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
       card.innerHTML = ribbon +
         '<img src="'+esc(imgUrl)+'" class="art-card-img" id="img-'+esc(id)+'" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
         '<div class="art-card-info"><div class="art-title">'+esc(p.Message || "（タイトルなし）")+'</div>' +
-        '<div class="art-author">作者：'+esc(p.field_25||"作者不明")+
+        '<div class="art-author">ペンネーム：'+esc(p.field_25||"（なし）")+
         '<span style="float:right; font-size:0.9em;">'+icons+'</span></div>' +
         (currentWs === "all" && p.ws ? '<div class="art-ws">'+esc(B.wsName(p.ws))+'</div>' : '') + '</div>';
       card.addEventListener("click", () => {
@@ -401,7 +401,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // 絞り込みは、トグルに入れずいつも出しておく（ハザードマップを重ねながら作品を見られるように。箕輪小版 4f1ecdc）
 
-  // 検索窓（作者名・タイトル）
+  // 検索窓（ペンネーム・タイトル）
   const searchInput = document.getElementById("art-search");
   if (searchInput) searchInput.addEventListener("input", () => { searchText = searchInput.value.trim(); applyFilters(); });
 
