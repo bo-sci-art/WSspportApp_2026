@@ -332,7 +332,7 @@ document.addEventListener("DOMContentLoaded", () => {
   searchBtn.onclick = () => { renderList(); searchBtn.style.display = "none"; };
 
   /* ---------- 8. フィルタ操作 ---------- */
-  function applyFilters(){ renderMarkers(); renderList(); updateHeaderStats(); }
+  function applyFilters(){ renderMarkers(); renderList(); updateHeaderStats(); updateFilterBadge(); }
 
   document.querySelectorAll(".chip[data-cat]").forEach(chip => {
     chip.onclick = () => {
@@ -399,7 +399,28 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // 絞り込みは、トグルに入れずいつも出しておく（ハザードマップを重ねながら作品を見られるように。箕輪小版 4f1ecdc）
+  // 絞り込みの開け閉め（2026/12/04：いつも出しておくと作品の一覧が狭くなるので、はじめは閉じる。
+  // 「ハザードマップを重ねる」は絞り込みの外に出して、閉じていても見えるようにした）
+  const filterToggle = document.getElementById("filter-toggle");
+  const filterContent = document.getElementById("filter-content");
+  function setFilterOpen(open){
+    filterContent.classList.toggle("closed", !open);
+    filterToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    const icon = filterToggle.querySelector(".toggle-icon"); if (icon) icon.classList.toggle("closed", !open);
+    try { localStorage.setItem("bosai_mapFilterOpen", open ? "1" : "0"); } catch(e){}
+  }
+  if (filterToggle && filterContent){
+    filterToggle.onclick = () => setFilterOpen(filterContent.classList.contains("closed"));
+    let saved = null; try { saved = localStorage.getItem("bosai_mapFilterOpen"); } catch(e){}
+    setFilterOpen(saved === "1");
+  }
+  // 絞り込んでいるときは、閉じていても「絞り込み中」と出す（作品が少なく見える理由がわかるように）
+  function updateFilterBadge(){
+    const b = document.getElementById("filter-active-badge");
+    if (!b) return;
+    const on = currentCategory !== "all" || currentPhase !== "all" || isHeartFilterOn || isActionFilterOn || (!URL_WS && currentWs !== "all");
+    b.hidden = !on;
+  }
 
   // 検索窓（ペンネーム・タイトル）
   const searchInput = document.getElementById("art-search");

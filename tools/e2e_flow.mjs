@@ -332,7 +332,11 @@ async function flow(label, viewport, data) {
   await page.waitForTimeout(1500);
   run.checks.mapAll = await page.evaluate(ws => ({ cards: document.querySelectorAll(".art-card").length, wsOption: !!document.querySelector(`#ws-filter option[value="${ws}"]`), gear: !!document.getElementById("header-admin-btn") }), WS);
   await shot(page, run, "S6b_present_all");
+  // 絞り込みは、はじめは閉じている（作品の一覧を広く見せるため）。ハザードマップのボタンは閉じていても見える
+  run.checks.filterClosed = !(await page.locator("#filter-content").isVisible()) && await page.locator("#open-hazard-btn").isVisible();
+  await page.click("#filter-toggle");
   await page.selectOption("#ws-filter", WS);
+  run.checks.filterBadge = await page.locator("#filter-active-badge").isVisible();
   await page.waitForTimeout(600);
   run.checks.mapAllFiltered = await page.locator(".art-card").count();
   step(`マップ（全部）：作品 ${run.checks.mapAll.cards} 件、WS の選択肢に ${WS}=${run.checks.mapAll.wsOption}、⚙=${run.checks.mapAll.gear}、WS で絞ると ${run.checks.mapAllFiltered} 件`);
@@ -436,6 +440,7 @@ for (const r of report.runs) {
   if (c.downloads !== 0) problems.push(`[${r.label}] 登録したときにダウンロードした（${c.downloads} 回）`);
   if (!c.mapWs.badge || !c.mapWs.wsGroupHidden) problems.push(`[${r.label}] ?ws のマップに WS 名が出ない／WS の絞り込みが出ている`);
   if (!c.search.hasMine || c.searchNone !== 0) problems.push(`[${r.label}] 検索がおかしい ${JSON.stringify(c.search)} / ${c.searchNone}`);
+  if (!c.filterClosed || !c.filterBadge) problems.push(`[${r.label}] 絞り込みの開け閉め・「絞り込み中」の表示がおかしい`);
   if (!c.mapAll.wsOption || !c.mapAll.gear || c.mapAll.cards <= c.mapAllFiltered || c.mapAllFiltered < 1) problems.push(`[${r.label}] 全部のマップがおかしい ${JSON.stringify(c.mapAll)} / ${c.mapAllFiltered}`);
   const d = c.detail;
   if (!d.marbling.includes("川") && !d.marbling.includes("地面")) problems.push(`[${r.label}] 作品ページにマーブリングの説明が出ない`);

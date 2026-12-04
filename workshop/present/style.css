@@ -881,3 +881,14 @@ html, body {
 #header-admin-btn:hover { opacity: 1; color: #777; background: #f2f2f2; }
 .fopt-desc { font-size: .8em; color: #555; line-height: 1.7; margin: 0 0 6px; }
 [hidden] { display: none !important; }
+
+/* ===== 2026/12/04：絞り込みを開け閉めする・ハザードマップのボタンを外に出す ===== */
+#sidebar-search { padding-bottom: 10px; border-bottom: 1px solid var(--border-color); }
+#sidebar-search .hazard-overlay-btn { margin-top: 8px; min-height: 44px; font-size: 1rem; }
+#sidebar-filter { padding: 6px 25px 0; }
+button.filter-main-header {
+  width: 100%; background: none; border: 0; border-bottom: 1px solid #eee; font-family: inherit; text-align: left;
+  min-height: 44px; padding: 6px 0; margin-bottom: 0;
+}
+.filter-content:not(.closed) { padding-top: 10px; }
+.filter-active-badge { margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: #fde3cc; color: #9a4310; font-size: .8em; font-weight: 700; }

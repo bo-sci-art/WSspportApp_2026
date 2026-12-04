@@ -7,7 +7,7 @@
 
   <!-- ▼ Leaflet（同梱・外部依存なし） -->
   <link rel="stylesheet" href="./leaflet.css">
-  <link rel="stylesheet" href="./style.css?v=r1212-1">
+  <link rel="stylesheet" href="./style.css?v=r1212-2">
 </head>
 <body>
 
@@ -44,16 +44,21 @@
           <input type="search" id="art-search" class="art-search" inputmode="search" autocomplete="off"
                  placeholder="ペンネームかタイトルで探す" aria-label="ペンネームかタイトルで探す">
         </div>
+        <!-- ハザードマップを重ねるボタンは、絞り込みを閉じていても見えるように外に出す -->
+        <button type="button" id="open-hazard-btn" class="hazard-overlay-btn">
+           🗺️ ハザードマップを重ねる
+        </button>
       </div>
 
       <div id="sidebar-filter">
 
-        <!-- 絞り込みは、トグルに入れず、いつも出しておく（ハザードマップを重ねながら作品を見られるように） -->
-        <div class="filter-main-header filter-main-header--static">
-          <span>絞り込み</span>
-        </div>
+        <!-- 絞り込みは開け閉めできる（はじめは閉じる。作品の一覧を広く見せるため）。絞り込んでいるときは「絞り込み中」と出す -->
+        <button type="button" class="filter-main-header" id="filter-toggle" aria-expanded="false" aria-controls="filter-content">
+          <span>絞り込み <span class="filter-active-badge" id="filter-active-badge" hidden>絞り込み中</span></span>
+          <span class="toggle-icon closed">﹀</span>
+        </button>
 
-        <div class="filter-content">
+        <div class="filter-content closed" id="filter-content">
           <div class="filter-group" id="ws-filter-group">
             <div class="filter-label">WS</div>
             <select id="ws-filter" class="ws-filter" aria-label="WS で絞り込む"><option value="all">すべての WS</option></select>
@@ -67,10 +72,6 @@
               <button type="button" class="chip" data-cat="jiban">地盤</button>
               <button type="button" class="chip" data-cat="jishin">地震</button>
             </div>
-
-            <button type="button" id="open-hazard-btn" class="hazard-overlay-btn">
-               🗺️ ハザードマップを重ねる
-            </button>
           </div>
 
           <div class="filter-group">
@@ -181,7 +182,7 @@
   <!-- ▼ Leaflet 本体（同梱） -->
   <script src="./leaflet.js"></script>
   <script src="../common/config.js?v=r1212-1"></script>
-  <script src="./script.js?v=r1212-2"></script>
+  <script src="./script.js?v=r1212-3"></script>
 
   <div id="tutorial-overlay" class="tutorial-overlay" style="display: none;">
     <div class="tutorial-card">
