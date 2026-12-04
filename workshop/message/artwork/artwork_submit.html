@@ -37,36 +37,31 @@
         <p class="fld__err" hidden>⚠️ タイトルを入力してください</p>
       </div>
 
-      <div class="fld" id="fld-body">
-        <label class="fld__label" for="f-body">この作品で伝えたいメッセージ <span class="req">必須</span></label>
-        <textarea id="f-body" class="fld__input" rows="4" maxlength="400"
-                  placeholder="作品を見た人に伝えたいこと、行動してほしいことを書いてください"></textarea>
-        <p class="fld__err" hidden>⚠️ メッセージを入力してください</p>
-      </div>
-
       <div class="fld" id="fld-marbling">
-        <label class="fld__label" for="f-marbling">マーブリングで表現したこと <span class="opt">任意</span></label>
-        <textarea id="f-marbling" class="fld__input" rows="3" maxlength="400"
+        <label class="fld__label" for="f-marbling">マーブリングで表現したこと <span class="req">必須</span></label>
+        <textarea id="f-marbling" class="fld__input" rows="4" maxlength="400"
                   placeholder="例）鶴見川があふれて、水がまちに広がっていく様子"></textarea>
+        <p class="fld__err" hidden>⚠️ マーブリングで表現したことを入力してください</p>
       </div>
 
       <div class="fld" id="fld-collage">
-        <label class="fld__label" for="f-collage">コラージュで表現したこと <span class="opt">任意</span></label>
-        <textarea id="f-collage" class="fld__input" rows="3" maxlength="400"
+        <label class="fld__label" for="f-collage">コラージュで表現したこと <span class="req">必須</span></label>
+        <textarea id="f-collage" class="fld__input" rows="4" maxlength="400"
                   placeholder="例）家族で声をかけ合って、坂の上の避難場所へ向かう様子"></textarea>
+        <p class="fld__err" hidden>⚠️ コラージュで表現したことを入力してください</p>
       </div>
 
       <div class="fld" id="fld-phases">
-        <p class="fld__label">いつの行動か <span class="req">必須</span><span class="fld__note">いくつでも選べます</span></p>
-        <div class="phase-grid" id="f-phases"></div>
-        <p class="fld__err" hidden>⚠️ 1つ以上選んでください</p>
+        <p class="fld__label">いつの行動か <span class="req">必須</span><span class="fld__note">1つ選んでください</span></p>
+        <div class="phase-grid" id="f-phases" role="radiogroup" aria-label="いつの行動か"></div>
+        <p class="fld__err" hidden>⚠️ 1つ選んでください</p>
       </div>
 
       <div class="fld" id="fld-name">
-        <label class="fld__label" for="f-name">作者名 <span class="req">必須</span></label>
-        <input type="text" id="f-name" class="fld__input" maxlength="30" autocomplete="off" placeholder="ニックネームでかまいません">
-        <p class="fld__note fld__note--block">防災行動マップに作品と一緒に表示されます。本名でなくてかまいません。</p>
-        <p class="fld__err" hidden>⚠️ 作者名を入力してください</p>
+        <label class="fld__label" for="f-name">ペンネーム <span class="req">必須</span></label>
+        <input type="text" id="f-name" class="fld__input" maxlength="30" autocomplete="off">
+        <p class="fld__note fld__note--block">防災行動マップにて、作品と一緒に公開されます。</p>
+        <p class="fld__err" hidden>⚠️ ペンネームを入力してください</p>
       </div>
     </section>
   </main>
@@ -77,7 +72,7 @@
   <script src="../../common/config.js?v=r1212-1"></script>
   <script src="../../common/progress.js?v=r1212-1"></script>
   <script src="../artwork_image.js?v=r1212-1"></script>
-  <script src="./artwork_submit_script.js?v=r1212-1"></script>
+  <script src="./artwork_submit_script.js?v=r1212-2"></script>
   <script src="../../common/nav.js?v=r1212-1"></script>
 </body>
 </html>

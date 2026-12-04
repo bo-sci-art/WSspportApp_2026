@@ -20,7 +20,7 @@ body {
   padding: 40px 36px 36px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.08);
 }
 .kicker { margin: 0 0 8px; font-size: 1rem; font-weight: 700; color: var(--green-600); letter-spacing: .06em; }
-.title { margin: 0 0 16px; font-size: clamp(2rem, 5vw, 2.8rem); color: var(--green-800); line-height: 1.4; }
+.title { margin: 0 0 22px; font-size: clamp(2rem, 5vw, 2.8rem); color: var(--green-800); line-height: 1.4; }
 .lead { margin: 0 0 18px; font-size: 1.15rem; line-height: 1.9; }
 .steps { list-style: none; margin: 0 0 28px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: .98rem; font-weight: 700; color: var(--muted); }
 .steps li { display: flex; align-items: center; gap: 6px; }

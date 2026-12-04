@@ -60,11 +60,14 @@
   }
   function initMap() {
     var bounds = L.latLngBounds(B.areaBounds());
+    // 地図はオレンジの枠（綱島・日吉周辺）にぴったり合わせて固定する。
+    // ずらす・拡大・縮小はできない（縮尺を変えると使いにくいため）。zoomSnap 0 で枠が地図いっぱいに入る縮尺にする
     map = L.map('map', {
-      maxBounds: bounds.pad(0.35), maxBoundsViscosity: 0.9, minZoom: 13, maxZoom: 18,
-      zoomControl: true, tap: true
+      zoomSnap: 0, zoomControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false,
+      doubleClickZoom: false, boxZoom: false, keyboard: false, tap: true
     });
-    map.fitBounds(bounds, { padding: [10, 10] });
+    var fit = function () { map.invalidateSize(); map.fitBounds(bounds, { padding: [8, 8], animate: false }); };
+    fit();
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap contributors', maxZoom: 19
     }).addTo(map);
@@ -86,10 +89,9 @@
     });
     if (state.confirmed) {
       confirmedMarker = L.marker([state.confirmed.lat, state.confirmed.lon], { icon: pin('pin--ok') }).addTo(map);
-      map.setView([state.confirmed.lat, state.confirmed.lon], 15);
     }
-    // 画面の大きさや向きが変わったら、地図の大きさを合わせ直す
-    if (window.ResizeObserver) new ResizeObserver(function () { map.invalidateSize(); }).observe($('map'));
+    // 画面の大きさや向きが変わったら、枠に合わせ直す
+    if (window.ResizeObserver) new ResizeObserver(fit).observe($('map'));
   }
 
   function renderLoc() {

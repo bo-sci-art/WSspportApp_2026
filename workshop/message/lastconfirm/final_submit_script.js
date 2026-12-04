@@ -5,12 +5,12 @@
 // 送る項目（Worker の properties）
 //   ws       : どの WS の作品か（スタート画面で覚えた bosai_ws）
 //   Message  : 作品タイトル
-//   Body     : この作品で伝えたいメッセージ
-//   Mabling  : マーブリングで表現したこと（任意）
-//   collage  : コラージュで表現したこと（任意）
-//   field_23 : いつの行動か（事前／災害時／復旧時。カンマ区切り）
+//   Body     : 送らない（2026/12/04 に「この作品で伝えたいメッセージ」の欄をなくした。移行した作品などには残っている）
+//   Mabling  : マーブリングで表現したこと（必須）
+//   collage  : コラージュで表現したこと（必須）
+//   field_23 : いつの行動か（事前／災害時／復旧時のどれか1つ）
 //   field_24 : 題材にした災害（config.js の HAZARDS。カンマ区切り）
-//   field_25 : 作者名（ニックネーム可）
+//   field_25 : ペンネーム
 //   lat / lon: ① で置いたピン（綱島・日吉周辺の範囲の中）
 (function () {
   var B = window.BOSAI;
@@ -36,9 +36,9 @@
     var a = readJSON('bosai_artworkSubmit');
     var phases = Array.isArray(a.phases) ? a.phases : [];
     data.art = {
-      title: (a.title || '').trim(), body: (a.body || '').trim(), marbling: (a.marbling || '').trim(), collage: (a.collage || '').trim(),
+      title: (a.title || '').trim(), marbling: (a.marbling || '').trim(), collage: (a.collage || '').trim(),
       name: B.cleanName(a.name), creationDate: a.creationDate || '',
-      phases: B.PHASES.map(function (p) { return p.value; }).filter(function (v) { return phases.indexOf(v) >= 0; })
+      phases: B.PHASES.map(function (p) { return p.value; }).filter(function (v) { return phases.indexOf(v) >= 0; }).slice(0, 1)
     };
   }
 
@@ -55,15 +55,13 @@
     var a = data.art;
     var NONE = '<span class="cf-none">（まだ入力していません）</span>';
     var NONE_SEL = '<span class="cf-none">（まだ選んでいません）</span>';
-    var OPT = '<span class="cf-none">（書いていません・任意）</span>';
-    function text(v, cls) { return '<span class="' + cls + '">' + esc(v) + '</span>'; }
+        function text(v, cls) { return '<span class="' + cls + '">' + esc(v) + '</span>'; }
     var html = [
       row('作品タイトル', a.title ? text(a.title, 'cf-v-title') : NONE, 'artwork#f-title', !a.title),
-      row('伝えたいメッセージ', a.body ? text(a.body, 'cf-v-text') : NONE, 'artwork#f-body', !a.body),
-      row('マーブリングで表現したこと', a.marbling ? text(a.marbling, 'cf-v-text') : OPT, 'artwork#f-marbling', false),
-      row('コラージュで表現したこと', a.collage ? text(a.collage, 'cf-v-text') : OPT, 'artwork#f-collage', false),
+      row('マーブリングで表現したこと', a.marbling ? text(a.marbling, 'cf-v-text') : NONE, 'artwork#f-marbling', !a.marbling),
+      row('コラージュで表現したこと', a.collage ? text(a.collage, 'cf-v-text') : NONE, 'artwork#f-collage', !a.collage),
       row('いつの行動か', a.phases.length ? a.phases.map(function (v) { return '<span class="cf-tag">' + esc(B.phaseLabel(v)) + '</span>'; }).join('') : NONE_SEL, 'artwork#f-phases', !a.phases.length),
-      row('作者名', a.name ? text(a.name, 'cf-v-name') : NONE, 'artwork#f-name', !a.name),
+      row('ペンネーム', a.name ? text(a.name, 'cf-v-name') : NONE, 'artwork#f-name', !a.name),
       row('題材にした災害', data.hazards.length ? data.hazards.map(function (v) { return '<span class="cf-tag cf-tag--hz">' + esc(v) + '</span>'; }).join('') : NONE_SEL, 'place', !data.hazards.length),
       row('作品の地点', data.location ? '<div class="cf-minimap" id="miniMap" aria-label="地点の地図"></div>' : NONE_SEL, 'place', !data.location, 'cf-row--map'),
       row('WS', data.ws ? esc(B.wsName(data.ws)) : '<span class="cf-none cf-none--err">WS 名がありません。運営スタッフに声をかけてください</span>', null, !data.ws)
@@ -88,9 +86,10 @@
   function missingItems() {
     var a = data.art, m = [];
     if (!a.title) m.push('作品タイトル');
-    if (!a.body) m.push('伝えたいメッセージ');
+    if (!a.marbling) m.push('マーブリングで表現したこと');
+    if (!a.collage) m.push('コラージュで表現したこと');
     if (!a.phases.length) m.push('いつの行動か');
-    if (!a.name) m.push('作者名');
+    if (!a.name) m.push('ペンネーム');
     if (!data.hazards.length) m.push('題材にした災害');
     if (!data.location) m.push('作品の地点');
     return m;
@@ -116,9 +115,8 @@
         field_24: data.hazards.join(', ') || null,
         field_25: a.name,
         Message: a.title,
-        Body: a.body,
-        Mabling: a.marbling || null,
-        collage: a.collage || null,
+        Mabling: a.marbling,
+        collage: a.collage,
         creationDate: a.creationDate || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
       },
       imageBase64: imageDataURL,

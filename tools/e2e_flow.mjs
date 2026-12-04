@@ -212,10 +212,11 @@ async function flow(label, viewport, data) {
   await page.waitForTimeout(600);
   run.checks.msgEmptyBlocked = /message\/artwork/.test(page.url()) && await page.locator("#fld-title .fld__err").isVisible();
   await page.fill("#f-title", data.title);
-  await page.fill("#f-body", data.body);
   await page.fill("#f-marbling", data.marbling);
   await page.fill("#f-collage", data.collage);
   for (const ph of data.phases) await page.locator("#f-phases .phase", { hasText: ph }).first().click();
+  run.checks.phaseSingle = await page.locator("#f-phases input:checked").count() === 1 && await page.locator("#f-phases input[type=radio]").count() === 3;
+  run.checks.nameLabel = (await page.locator("#fld-name .fld__label").innerText()).includes("ペンネーム") && !(await page.locator("#fld-name").innerText()).includes("本名") && await page.locator("#f-body").count() === 0;
   await page.fill("#f-name", "  " + data.name + "  ");
   run.checks.msgLayout = await page.evaluate(() => {
     const a = document.querySelector(".msg-art").getBoundingClientRect(), f = document.querySelector(".msg-form").getBoundingClientRect();
@@ -300,9 +301,9 @@ async function flow(label, viewport, data) {
   const saved = await fetch(`${WORKER}/artworks?ws=${encodeURIComponent(WS)}`).then(r => r.json());
   const mine = saved.features.find(f => f.properties.id === id);
   const P = mine && mine.properties;
-  run.checks.saved = P && { ws: P.ws, title: P.Message, body: P.Body, marbling: P.Mabling, collage: P.collage, phase: P.field_23, hazard: P.field_24, name: P.field_25, lat: mine.geometry.coordinates[1], lon: mine.geometry.coordinates[0] };
-  run.checks.savedOK = !!P && P.ws === WS && P.Message === data.title + "（直した）" && P.Body === data.body && P.Mabling === data.marbling && P.collage === data.collage &&
-    P.field_23 === data.phases.join(", ") && P.field_24 === data.hazards.join(", ") && P.field_25 === data.name &&
+  run.checks.saved = P && { ws: P.ws, title: P.Message, body: P.Body || null, marbling: P.Mabling, collage: P.collage, phase: P.field_23, hazard: P.field_24, name: P.field_25, lat: mine.geometry.coordinates[1], lon: mine.geometry.coordinates[0] };
+  run.checks.savedOK = !!P && P.ws === WS && P.Message === data.title + "（直した）" && !P.Body && P.Mabling === data.marbling && P.collage === data.collage &&
+    P.field_23 === data.phases[data.phases.length - 1] && P.field_24 === data.hazards.join(", ") && P.field_25 === data.name &&
     Math.abs(mine.geometry.coordinates[1] - run.pin.lat) < 1e-6 && Math.abs(mine.geometry.coordinates[0] - run.pin.lon) < 1e-6;
   run.checks.imageServed = !!(P && P.images[0]) && (await fetch(`${WORKER}/${P.images[0]}`)).status === 200;
   step(`登録：id=${id}、保存された値が正しい=${run.checks.savedOK}、画像=${run.checks.imageServed}、ダウンロード ${downloads} 回`);
@@ -392,7 +393,7 @@ async function cleanupLeftovers() {
 }
 if (!KEEP) { await cleanupLeftovers(); await apiChecks(); } else report.api = null;
 if (ONLY !== "portrait") await flow("landscape", { width: 1180, height: 820 }, {
-  pinAt: [0.5, 0.5], hazards: ["洪水（外水氾濫）", "内水氾濫"], phases: ["事前", "災害時"],
+  pinAt: [0.5, 0.5], hazards: ["洪水（外水氾濫）", "内水氾濫"], phases: ["事前", "災害時"],   // ラジオなので、あとに押した「災害時」だけが残る
   title: "E2Eテスト 鶴見川があふれる前に", body: "大雨のときは、早めに坂の上へ避難してほしいです。", marbling: "川の水がまちに広がる様子", collage: "家族で声をかけ合って避難する様子", name: "E2Eつなしま"
 });
 if (ONLY !== "landscape") await flow("portrait", { width: 820, height: 1180 }, {
@@ -421,10 +422,11 @@ for (const r of report.runs) {
   if (!/1つ戻す/.test(c.collageWords) || !/左右反転/.test(c.collageWords) || !/削除/.test(c.collageWords)) problems.push(`[${r.label}] コラージュの言葉が大人向けでない ${c.collageWords}`);
   if (r.restore.stampsAfter !== r.restore.stampsBefore) problems.push(`[${r.label}] スタンプが復元されない`);
   if (c.returnNotice !== 1) problems.push(`[${r.label}] マーブリングを直すときの案内が出ない`);
+  if (!c.phaseSingle || !c.nameLabel) problems.push(`[${r.label}] ④ のいつの行動か（1つ）・ペンネームの欄がおかしい`);
   if (!c.msgEmptyBlocked || !c.msgRestored || !c.zoom) problems.push(`[${r.label}] ④ メッセージがおかしい ${JSON.stringify({ empty: c.msgEmptyBlocked, restored: c.msgRestored, zoom: c.zoom })}`);
   if (r.viewport.width > r.viewport.height ? !c.msgLayout.side : !c.msgLayout.stacked) problems.push(`[${r.label}] ④ の配置（左右／上下）がおかしい ${JSON.stringify(c.msgLayout)}`);
   if (c.msgLayout.pageScroll > 0) problems.push(`[${r.label}] ④ のページ全体がスクロールする（右側だけにする）`);
-  if (c.confirm.rows !== 9 || c.confirm.empty || !c.confirm.minimap) problems.push(`[${r.label}] 確認画面の項目がおかしい ${JSON.stringify(c.confirm)}`);
+  if (c.confirm.rows !== 8 || c.confirm.empty || !c.confirm.minimap) problems.push(`[${r.label}] 確認画面の項目がおかしい ${JSON.stringify(c.confirm)}`);
   if (!/修正完了/.test(c.editLabel) || !c.editBack || !/修正完了/.test(c.placeEditLabel)) problems.push(`[${r.label}] 「直す」から確認画面に戻れない`);
   if (r.redo.editUI.back || !/修正完了/.test(r.redo.editUI.next) || !r.redo.editUI.badge || !r.redo.marblingUpdated || !r.redo.collageUpdated) problems.push(`[${r.label}] 作り直しがおかしい ${JSON.stringify(r.redo)}`);
   if (!c.savedOK) problems.push(`[${r.label}] 保存された値がおかしい ${JSON.stringify(c.saved)}`);
@@ -435,7 +437,7 @@ for (const r of report.runs) {
   if (!c.mapAll.wsOption || !c.mapAll.gear || c.mapAll.cards <= c.mapAllFiltered || c.mapAllFiltered < 1) problems.push(`[${r.label}] 全部のマップがおかしい ${JSON.stringify(c.mapAll)} / ${c.mapAllFiltered}`);
   const d = c.detail;
   if (!d.marbling.includes("川") && !d.marbling.includes("地面")) problems.push(`[${r.label}] 作品ページにマーブリングの説明が出ない`);
-  if (!d.collage || d.collage === "（コメントなし）" || !d.body.includes("。") || !d.title.includes("E2E") || !d.heart) problems.push(`[${r.label}] 作品ページの表示がおかしい ${JSON.stringify(d)}`);
+  if (!d.collage || d.collage === "（コメントなし）" || !d.body.includes("E2E") || !d.heart) problems.push(`[${r.label}] 作品ページの表示がおかしい ${JSON.stringify(d)}`);
   for (const p of r.pages) for (const f of p.frames) if (f.hOverflow > 0) problems.push(`[${r.label}] ${p.name} ${f.url}: 横にはみ出し ${f.hOverflow}px`);
 }
 console.log(problems.length ? "\n要確認:\n" + problems.join("\n") : "\n問題なし");
